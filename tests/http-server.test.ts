@@ -16,9 +16,10 @@ const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 /** A snapshotter that fails for hosts named after error codes, and succeeds otherwise. */
 class FakeSnapshotter implements Snapshotter {
   requests: SnapshotRequest[] = [];
+  ready = true;
 
   isReady(): boolean {
-    return true;
+    return this.ready;
   }
 
   async capture(request: SnapshotRequest): Promise<SnapshotResult> {
@@ -107,6 +108,22 @@ test('health needs no token; unknown routes and methods are refused', async () =
   const posted = await fetch(`${baseUrl}/v1/snapshot`, { method: 'POST' });
   assert.equal(posted.status, 405);
   assert.equal(posted.headers.get('allow'), 'GET');
+});
+
+test('health is a plain-text 503 with an error code while the browser is not ready', async () => {
+  snapshotter.ready = false;
+  try {
+    const response = await get('/health', false);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('x-websnapper-error'), 'unavailable');
+    assert.match(response.headers.get('content-type') ?? '', /^text\/plain/);
+    assert.equal(await response.text(), 'starting\n');
+  } finally {
+    snapshotter.ready = true;
+  }
+  const ready = await get('/health', false);
+  assert.equal(ready.headers.get('x-websnapper-error'), null);
+  assert.equal(await ready.text(), 'ok\n');
 });
 
 test('viewports are listed as JSON', async () => {

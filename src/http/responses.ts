@@ -38,8 +38,8 @@ export function sendJson(response: ServerResponse, status: number, body: unknown
 }
 
 /** Sends a plain-text body. */
-export function sendText(response: ServerResponse, status: number, body: string): void {
-  response.writeHead(status, { ...COMMON_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' }).end(body);
+export function sendText(response: ServerResponse, status: number, body: string, extraHeaders: Record<string, string> = {}): void {
+  response.writeHead(status, { ...COMMON_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', ...extraHeaders }).end(body);
 }
 
 /** Sends an image with snapshot metadata headers. */

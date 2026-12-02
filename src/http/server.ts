@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { availableViewports } from '../browser/viewports.js';
 import type { Config } from '../config.js';
-import { ERROR_CODES, ServiceError, toServiceError } from '../errors.js';
+import { ERROR_CODES, ServiceError, toServiceError, type ErrorCode } from '../errors.js';
 import { resolveClientIp } from '../guard/client-ip.js';
 import type { RequestGuard } from '../guard/request-guard.js';
 import type { Logger } from '../logger.js';
@@ -59,7 +59,12 @@ export function createRequestHandler(dependencies: ServerDependencies): (request
       throw new ServiceError('method_not_allowed', 'Only GET is supported.');
     }
     if (url.pathname === ROUTES.health) {
-      sendText(response, snapshotter.isReady() ? 200 : ERROR_CODES.unavailable.status, snapshotter.isReady() ? 'ok\n' : 'starting\n');
+      if (snapshotter.isReady()) {
+        sendText(response, 200, 'ok\n');
+      } else {
+        const code: ErrorCode = 'unavailable';
+        sendText(response, ERROR_CODES[code].status, 'starting\n', { 'X-Websnapper-Error': code });
+      }
     } else if (url.pathname === ROUTES.viewports) {
       guard.authenticate(request.headers.authorization, ip, now());
       sendJson(response, 200, { viewports: availableViewports(config.snapshot) });

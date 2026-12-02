@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-02
+
+### Added
+
+- `GET /health` answers its `503 starting` with `X-Websnapper-Error: unavailable`, so a client
+  can tell websnapper waiting for its browser from a proxy's 502 or 503 when the service is down.
+  The body and the `200 ok` response are unchanged.
+
+### Changed
+
+- puppeteer-core 25.19.0.
+
 ## [1.0.1] - 2026-11-25
 
 Fixes from a code review. Two of them tighten what is accepted; see Changed.
@@ -66,6 +78,7 @@ First release.
 - `bin/websnapper`: `serve`, `snap`, `viewports`, `key`, `rule`, `ban`, `db`, `doctor`, `config`
 - Hourly housekeeping of expired bans
 
-[Unreleased]: https://github.com/headwalluk/websnapper/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/headwalluk/websnapper/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/headwalluk/websnapper/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/headwalluk/websnapper/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/headwalluk/websnapper/releases/tag/v1.0.0

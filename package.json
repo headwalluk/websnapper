@@ -1,6 +1,6 @@
 {
   "name": "websnapper",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A small REST service that returns screenshots of web pages, rendered by a long-lived headless Chromium.",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -30,7 +30,7 @@
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
-    "puppeteer-core": "25.18.1"
+    "puppeteer-core": "25.19.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -68,8 +68,10 @@ listing the presets that fit the server's `WEBSNAPPER_MAX_WIDTH_PX` and `WEBSNAP
 
 ## `GET /health`
 
-`200 ok` when Chromium is running, `503` otherwise. No authentication. Still subject to rate
-limits and bans unless the caller's address is exempt.
+`200 ok` when Chromium is running. Otherwise `503` with the plain-text body `starting` and
+`X-Websnapper-Error: unavailable`, so a client can tell it from a proxy's own 502 or 503 when
+websnapper is down. No authentication. Still subject to rate limits and bans unless the
+caller's address is exempt.
 
 ## Errors
 
@@ -95,7 +97,7 @@ stable code. Scripts should branch on the status or that header, never on the me
 | 429 | `rate_limited` | too many requests, or the address is temporarily banned. Sent with `Retry-After`. A request refused by a ban doesn't count towards another |
 | 500 | `internal_error` | something unexpected; details are in the server log |
 | 502 | `upstream_error` | the target answered 4xx/5xx (status in `X-Websnapper-Upstream-Status`), or could not be reached (DNS, connection, TLS) |
-| 503 | `unavailable` | every browser slot is busy and the queue is full, or the wait for a slot timed out. Sent with `Retry-After` |
+| 503 | `unavailable` | every browser slot is busy and the queue is full, or the wait for a slot timed out. Sent with `Retry-After`. From `/health`: the browser isn't running yet, with a plain-text body and no `Retry-After` |
 | 504 | `upstream_timeout` | the target didn't finish loading in time |
 
 A target's own error status is reported as 502, not passed through, so a target's 401 or 429
