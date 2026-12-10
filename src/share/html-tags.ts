@@ -7,6 +7,8 @@ export interface FoundTag {
   text: string;
   /** Whether the tag sat in the document head (explicit or implied), before <body> or </head>. */
   inHead: boolean;
+  /** Character index of the tag's '<' in the source. */
+  offset: number;
 }
 
 /** Elements whose content is raw text: skipped, except <title>, whose text is kept. */
@@ -141,7 +143,7 @@ export function findTags(source: string): FoundTag[] {
       position = raw.end;
     }
     if (COLLECTED_ELEMENTS.has(tagName)) {
-      found.push({ name: tagName as FoundTag['name'], attributes, text: decodeEntities(text).trim(), inHead });
+      found.push({ name: tagName as FoundTag['name'], attributes, text: decodeEntities(text).trim(), inHead, offset: tagStart });
     }
   }
   return found;

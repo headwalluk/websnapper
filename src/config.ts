@@ -44,6 +44,14 @@ export interface Config {
     maxFullHeightPx: number;
     maxDelayMs: number;
   };
+  share: {
+    /** Refuse share-preview fetches to hosts resolving to private, loopback or reserved addresses. */
+    blockPrivateAddresses: boolean;
+    /** Longest single fetch (the page, or the image), redirects included. */
+    fetchTimeoutMs: number;
+    /** Longest whole share-preview check. */
+    timeoutMs: number;
+  };
   rateLimit: {
     perMinute: number;
     burst: number;
@@ -77,6 +85,7 @@ export const KNOWN_VARIABLES = new Set([
   'WEBSNAPPER_NAVIGATION_TIMEOUT_MS', 'WEBSNAPPER_BROWSER_RECYCLE_AFTER', 'WEBSNAPPER_IGNORE_TLS_ERRORS',
   'WEBSNAPPER_DEFAULT_FORMAT', 'WEBSNAPPER_DEFAULT_QUALITY', 'WEBSNAPPER_MAX_WIDTH_PX', 'WEBSNAPPER_MAX_HEIGHT_PX',
   'WEBSNAPPER_MAX_FULL_HEIGHT_PX', 'WEBSNAPPER_MAX_DELAY_MS',
+  'WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES', 'WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS', 'WEBSNAPPER_SHARE_TIMEOUT_MS',
   'WEBSNAPPER_RATE_LIMIT_PER_MINUTE', 'WEBSNAPPER_RATE_LIMIT_BURST', 'WEBSNAPPER_BAN_STRIKES',
   'WEBSNAPPER_BAN_WINDOW_SECONDS', 'WEBSNAPPER_BAN_DURATION_SECONDS', 'WEBSNAPPER_RATE_LIMIT_EXEMPT',
 ]);
@@ -203,6 +212,11 @@ export function loadConfig(variables: Record<string, string | undefined>, baseDi
       maxFullHeightPx: reader.integer('WEBSNAPPER_MAX_FULL_HEIGHT_PX', 16_000, 100, CHROMIUM_MAX_SURFACE_PX),
       maxDelayMs: reader.integer('WEBSNAPPER_MAX_DELAY_MS', 5000, 0, 60_000),
     },
+    share: {
+      blockPrivateAddresses: reader.flag('WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES', true),
+      fetchTimeoutMs: reader.integer('WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS', 8000, 500, 120_000),
+      timeoutMs: reader.integer('WEBSNAPPER_SHARE_TIMEOUT_MS', 15_000, 1000, 300_000),
+    },
     rateLimit: {
       perMinute: reader.integer('WEBSNAPPER_RATE_LIMIT_PER_MINUTE', 60, 1, 100_000),
       burst: reader.integer('WEBSNAPPER_RATE_LIMIT_BURST', 10, 1, 100_000),
@@ -216,6 +230,9 @@ export function loadConfig(variables: Record<string, string | undefined>, baseDi
 
   if (config.snapshot.maxHeightPx > config.snapshot.maxFullHeightPx) {
     reader.problems.push('WEBSNAPPER_MAX_HEIGHT_PX must not be larger than WEBSNAPPER_MAX_FULL_HEIGHT_PX.');
+  }
+  if (config.share.fetchTimeoutMs > config.share.timeoutMs) {
+    reader.problems.push('WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS must not be larger than WEBSNAPPER_SHARE_TIMEOUT_MS.');
   }
   if (reader.problems.length > 0) {
     throw new ConfigError(reader.problems);

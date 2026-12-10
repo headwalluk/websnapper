@@ -51,7 +51,7 @@ function integerParameter(parameters: URLSearchParams, name: string, minimum: nu
 }
 
 /** Reads the target URL, which must be an absolute http(s) URL. */
-function targetUrl(parameters: URLSearchParams, problems: string[]): URL {
+export function targetUrl(parameters: URLSearchParams, problems: string[]): URL {
   const value = parameters.get('url');
   let parsed = new URL('http://invalid.invalid/');
   if (value === null || value.trim() === '') {
@@ -120,16 +120,21 @@ function flagParameter(parameters: URLSearchParams, name: string, problems: stri
   return value === '1';
 }
 
-/** Validates snapshot parameters, reporting every problem at once as invalid_request. */
-export function parseSnapshotRequest(parameters: URLSearchParams, limits: Config['snapshot']): SnapshotRequest {
-  const problems: string[] = [];
+/** Records unknown and repeated parameter names. */
+export function checkParameterNames(parameters: URLSearchParams, known: ReadonlySet<string>, problems: string[]): void {
   for (const name of new Set(parameters.keys())) {
-    if (!KNOWN_PARAMETERS.has(name)) {
+    if (!known.has(name)) {
       problems.push(`Unknown parameter "${name}".`);
     } else if (parameters.getAll(name).length > 1) {
       problems.push(`${name} was given more than once.`);
     }
   }
+}
+
+/** Validates snapshot parameters, reporting every problem at once as invalid_request. */
+export function parseSnapshotRequest(parameters: URLSearchParams, limits: Config['snapshot']): SnapshotRequest {
+  const problems: string[] = [];
+  checkParameterNames(parameters, KNOWN_PARAMETERS, problems);
   const url = targetUrl(parameters, problems);
   const fullPage = flagParameter(parameters, 'full', problems);
   const viewport = viewportFrom(parameters, fullPage, limits, problems);

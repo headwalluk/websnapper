@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ConfigError, loadConfigFromEnvironment } from '../config.js';
 import { createLogger } from '../logger.js';
+import { packageVersion } from '../version.js';
 import { booleanFlag, parseArgs, type ParsedArgs } from './args.js';
 import type { Command, CommandResult } from './command.js';
 import { ExitCode } from './exit-codes.js';
@@ -27,12 +27,6 @@ const COMMANDS: Command[] = [
   banListCommand, banLiftCommand, banAddCommand,
   dbMigrateCommand, dbStatusCommand, doctorCommand, configCommand,
 ];
-
-/** Reads the package version from package.json, one level above src/ and dist/. */
-function packageVersion(): string {
-  const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
-  return packageJson.version;
-}
 
 /** Finds the command whose path matches the leading words. */
 function findCommand(args: ParsedArgs): Command | undefined {

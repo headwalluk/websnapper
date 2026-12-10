@@ -28,8 +28,8 @@ export class ServiceError extends Error {
   readonly code: ErrorCode;
   readonly details: ServiceErrorDetails;
 
-  constructor(code: ErrorCode, message: string, details: ServiceErrorDetails = {}) {
-    super(message);
+  constructor(code: ErrorCode, message: string, details: ServiceErrorDetails = {}, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'ServiceError';
     this.code = code;
     this.details = details;

@@ -67,6 +67,14 @@ networks, HTTPS only). See the [CLI](cli.md#url-rules).
 | `WEBSNAPPER_MAX_FULL_HEIGHT_PX` | `16000` | Full-page captures are cut off here. At most 16384, Chromium's limit |
 | `WEBSNAPPER_MAX_DELAY_MS` | `5000` | |
 
+## Share preview
+
+| Setting | Default | |
+|---|---|---|
+| `WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES` | `true` | Refuse share-preview fetches (the page, every redirect, the image) to hosts resolving to private, loopback, link-local, CGNAT, multicast, documentation or other reserved addresses, IPv4 and IPv6. The fetcher connects to the address it checked, so DNS can't swap it afterwards. Set `false` only to check sites on your own network. Snapshots are not affected |
+| `WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS` | `8000` | Longest single fetch, the page or its image, redirects included |
+| `WEBSNAPPER_SHARE_TIMEOUT_MS` | `15000` | Longest whole check. Must not be less than the fetch timeout |
+
 ## Rate limiting and bans
 
 | Setting | Default | |
