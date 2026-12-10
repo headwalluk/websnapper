@@ -8,18 +8,23 @@ import type { Logger } from '../logger.js';
 import { redactedError, redactUrl } from '../net/redact-url.js';
 import { parseSnapshotRequest } from '../services/snapshot-request.js';
 import type { Snapshotter } from '../services/snapshot-service.js';
-import { sendError, sendImage, sendJson, sendText } from './responses.js';
+import { parseSharePreviewRequest } from '../share/share-preview-request.js';
+import type { ShareChecker } from '../share/share-preview-service.js';
+import { sendError, sendImage, sendJson, sendJsonError, sendText } from './responses.js';
 
 const PLACEHOLDER_ORIGIN = 'http://websnapper.invalid';
 const REQUEST_TIMEOUT_MS = 120_000;
 const HEADERS_TIMEOUT_MS = 10_000;
-const ROUTES = { health: '/health', viewports: '/v1/viewports', snapshot: '/v1/snapshot' } as const;
+const ROUTES = { health: '/health', viewports: '/v1/viewports', snapshot: '/v1/snapshot', sharePreview: '/v1/share-preview' } as const;
+/** Routes whose errors are sent as JSON, because their success is JSON. */
+const JSON_ERROR_ROUTES = new Set<string>([ROUTES.sharePreview]);
 
 export interface ServerDependencies {
   config: Config;
   logger: Logger;
   guard: RequestGuard;
   snapshotter: Snapshotter;
+  shareChecker: ShareChecker;
   now?: () => number;
 }
 
@@ -46,7 +51,7 @@ function clientGoneSignal(request: IncomingMessage, response: ServerResponse): A
 
 /** Builds the request handler. Kept separate from listening so tests can use an ephemeral port. */
 export function createRequestHandler(dependencies: ServerDependencies): (request: IncomingMessage, response: ServerResponse) => void {
-  const { config, logger, guard, snapshotter } = dependencies;
+  const { config, logger, guard, snapshotter, shareChecker } = dependencies;
   const now = dependencies.now ?? Date.now;
 
   /** Routes one request. Throws ServiceError for every failure. */
@@ -77,6 +82,11 @@ export function createRequestHandler(dependencies: ServerDependencies): (request
         'X-Websnapper-Upstream-Status': String(result.upstreamStatus),
         'X-Websnapper-Render-Ms': String(result.renderMs),
       });
+    } else if (url.pathname === ROUTES.sharePreview) {
+      guard.authenticate(request.headers.authorization, ip, now());
+      const shareRequest = parseSharePreviewRequest(url.searchParams);
+      const report = await shareChecker.check(shareRequest, clientGoneSignal(request, response));
+      sendJson(response, 200, report);
     } else {
       throw new ServiceError('not_found', 'No such route.');
     }
@@ -99,7 +109,8 @@ export function createRequestHandler(dependencies: ServerDependencies): (request
           if (serviceError.code === 'method_not_allowed') {
             extraHeaders.Allow = 'GET';
           }
-          sendError(response, serviceError, extraHeaders);
+          const send = url !== null && JSON_ERROR_ROUTES.has(url.pathname) ? sendJsonError : sendError;
+          send(response, serviceError, extraHeaders);
         }
         guard.recordFailure(ip, serviceError, now());
       })

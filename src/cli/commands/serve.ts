@@ -5,7 +5,7 @@ import { RequestGuard } from '../../guard/request-guard.js';
 import { buildServer } from '../../http/server.js';
 import { startHousekeeping } from '../../jobs/housekeeping.js';
 import { createLogger, type Logger } from '../../logger.js';
-import { createSnapshotRuntime, type SnapshotRuntime } from '../../runtime.js';
+import { createSharePreviewService, createSnapshotRuntime, type SnapshotRuntime } from '../../runtime.js';
 import type { Database } from '../../store/database.js';
 import type { Command, CommandResult } from '../command.js';
 import { ExitCode } from '../exit-codes.js';
@@ -73,7 +73,8 @@ async function serve(config: Config, database: Database): Promise<CommandResult>
 /** Listens, runs background timers, and returns once a shutdown signal has drained the server. */
 async function listenUntilShutdown(config: Config, database: Database, runtime: SnapshotRuntime, logger: Logger): Promise<void> {
   const guard = new RequestGuard(config, database, logger.child('guard'));
-  const server = buildServer({ config, logger: logger.child('http'), guard, snapshotter: runtime.service });
+  const shareChecker = createSharePreviewService(config, runtime.policy);
+  const server = buildServer({ config, logger: logger.child('http'), guard, snapshotter: runtime.service, shareChecker });
   server.listen(config.listen.port, config.listen.host);
   // once() rejects if 'error' (EADDRINUSE and the like) fires first.
   await once(server, 'listening');

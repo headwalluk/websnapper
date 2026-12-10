@@ -30,6 +30,17 @@ Chromium. `--output -` writes the image to stdout. A failure writes no file.
 
 `websnapper viewports` lists the presets that fit the configured size limits.
 
+## Share preview
+
+```
+websnapper share-preview <url> [--ua websnapper|facebookexternalhit|twitterbot|linkedinbot|slackbot|whatsapp] [--json]
+```
+
+Checks a URL's social share tags and image through the same code as
+[`GET /v1/share-preview`](api.md#get-v1share-preview), without the server, and prints the
+findings and what each platform would show. `--json` prints the full report. Findings don't change
+the exit code; only a failure to check does (a refused URL exits 4, an unreachable page 1).
+
 ## API keys
 
 | Command | Does |

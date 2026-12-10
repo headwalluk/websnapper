@@ -62,3 +62,14 @@ test('data commands refuse until migrated, then key and rule commands work with 
   assert.equal(blocked.status, 4);
   assert.equal((JSON.parse(blocked.stdout) as { allowed: boolean }).allowed, false);
 });
+
+test('share-preview refuses a private address before fetching, and validates --ua', () => {
+  assert.equal(runCli(['db', 'migrate']).status, 0);
+  const refused = runCli(['share-preview', 'http://127.0.0.1:9/', '--json']);
+  assert.equal(refused.status, 4);
+  const body = JSON.parse(refused.stdout) as { code: string; error: string };
+  assert.equal(body.code, 'url_blocked');
+  assert.match(body.error, /private or reserved address/);
+  assert.equal(runCli(['share-preview', 'https://example.com/', '--ua', 'googlebot']).status, 2);
+  assert.equal(runCli(['share-preview']).status, 2);
+});

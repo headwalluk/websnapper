@@ -70,6 +70,141 @@ Examples:
 JSON: `{ "viewports": [ { "slug", "label", "width", "height", "deviceScaleFactor", "isMobile", "hasTouch", "isLandscape", "userAgent" } ] }`,
 listing the presets that fit the server's `WEBSNAPPER_MAX_WIDTH_PX` and `WEBSNAPPER_MAX_HEIGHT_PX`.
 
+## `GET /v1/share-preview`
+
+Checks a page's social share metadata (OpenGraph and Twitter Card tags) and its share image, and
+reports what Facebook, X, LinkedIn and WhatsApp would show. Returns JSON.
+
+The page and the image are fetched with plain HTTP, the way the platforms' crawlers fetch them:
+no JavaScript runs, so tags a script adds are not seen, just as the crawlers don't see them.
+Chromium is not involved.
+
+| Parameter | Values | Default |
+|---|---|---|
+| `url` | absolute `http` or `https` URL, percent-encoded | required |
+| `ua` | `websnapper`, `facebookexternalhit`, `twitterbot`, `linkedinbot`, `slackbot` or `whatsapp`: the user agent the page and image are fetched with | `websnapper` |
+
+```
+/v1/share-preview?url=https%3A%2F%2Fexample.com%2F
+/v1/share-preview?url=https%3A%2F%2Fexample.com%2F&ua=facebookexternalhit
+```
+
+How the fetch works:
+
+- Redirects are followed by websnapper, at most 5. The URL policy applies to every hop and to the
+  image. With `WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES` (the default), a host resolving to a
+  private, loopback or reserved address is refused with 403 `url_blocked`, and the connection
+  goes to the address that was checked
+- The first 1 MB of the page is read (what Facebook reads) and the first 10 MB of the image
+- `ua` changes only the `User-Agent` header. Sites that verify crawlers by IP address or reverse
+  DNS still see websnapper's address, so a refusal while emulating a crawler doesn't prove the
+  real crawler is refused. A site that trusts or bans websnapper's address answers it differently
+  from the real crawlers too
+
+### Success
+
+`200`, `Content-Type: application/json`. A page whose tags are wrong is still a success: the
+problems are in `checks`. An image that can't be fetched or used is a finding, not an error.
+
+```json
+{
+  "url": "https://example.com/",
+  "final_url": "https://www.example.com/",
+  "fetched_as": "websnapper",
+  "user_agent": "websnapper/1.1.0 (+https://github.com/headwalluk/websnapper)",
+  "redirects": [ { "url": "https://example.com/", "status": 301 } ],
+  "status": 200,
+  "timing_ms": 412,
+  "content_type": "text/html; charset=utf-8",
+  "tags": { "og:title": ["Example"], "twitter:card": ["summary_large_image"] },
+  "fallbacks": { "title": "Example", "description": "…", "canonical": "https://www.example.com/" },
+  "image": { "url": "https://www.example.com/card.png", "from": "og:image", "status": 200,
+             "content_type": "image/png", "format": "png", "width": 1200, "height": 630,
+             "animated": false, "bytes": 184233, "error": null },
+  "checks": [
+    { "id": "og-description", "group": "core", "level": "warning", "message": "No og:description." },
+    { "id": "image-file-size", "group": "image", "level": "pass", "message": "180 KB is within the limit.",
+      "platforms": ["facebook", "x", "linkedin", "whatsapp"] }
+  ],
+  "platforms": {
+    "facebook": { "label": "Facebook", "title": "Example", "title_from": "og:title",
+                  "description": "…", "description_from": "description",
+                  "image_url": "https://www.example.com/card.png", "image_from": "og:image",
+                  "card": "large", "reason": null,
+                  "crop": { "ratio": 1.91, "axis": "height", "percent": 0.3 }, "notes": ["…"] }
+  },
+  "summary": { "errors": 0, "warnings": 1, "infos": 0, "passes": 24 },
+  "egress": "Fetched from the websnapper host. …",
+  "specs_verified_on": "2026-12-10"
+}
+```
+
+- `tags` lists every value of each `og:*`, `twitter:*`, `fb:*` and `article:*` tag (and the meta
+  description) in document order, so duplicates show
+- `image` is the `og:image` (or `twitter:image` when there is no `og:image`); `null` when neither
+  is set. Its `format` is judged from the bytes, not the extension or `Content-Type`
+- `platforms.<id>.card` is `large`, `small` or `none`, with `reason` saying why when it isn't the
+  plain large card. `crop` is how much of the image that card's ratio cuts off, and from which edge.
+  `*_from` names the tag each value came from (`<title>` and `description` are the HTML fallbacks)
+- `platforms` holds `facebook`, `x`, `linkedin` and `whatsapp`. Each figure behind them is in
+  `src/share/platform-specs.ts` with its source; `specs_verified_on` dates the set
+
+### Checks
+
+Each check has a stable `id`, a `group` and a `level`: `error` (the share will be broken or
+missing), `warning` (it will look wrong or may fail), `info` or `pass`. Checks that differ by
+platform carry `platforms`: each platform with a finding gets its own entry, and the platforms
+that pass share one. A check that doesn't apply (no image, a non-HTML page) is left out.
+
+| `id` | Group | Reports |
+|---|---|---|
+| `page-https` | fetch | The final page is plain HTTP (warning) |
+| `page-redirects` | fetch | Redirects before the page: info for 1–2, warning above 2. `value` is the chain |
+| `page-html` | fetch | The page isn't served as HTML (error); no tag checks run |
+| `page-speed` | fetch | The page took over 3 s (warning) |
+| `page-size` | fetch | The last social tag sits beyond what a platform's crawler reads (error, per platform), or the page was cut at 1 MB (info) |
+| `og-title` | core | No `og:title` (error); `value` is the `<title>` fallback |
+| `title-length` | core | The title is longer than a platform's documented limit (warning, per platform) |
+| `og-description` | core | No `og:description` (warning) |
+| `description-length` | core | The description is longer than a platform's documented limit (warning, per platform) |
+| `og-image` | core | No `og:image` (error) |
+| `og-url` | core | `og:url` missing, not absolute, or different from `<link rel="canonical">` (warning) |
+| `og-type` | core | No `og:type` (warning) |
+| `og-site-name` | core | No `og:site_name` (warning) |
+| `og-image-dimensions` | core | No `og:image:width` and `og:image:height` (warning) |
+| `og-image-alt` | core | No `og:image:alt` (info) |
+| `duplicate-tags` | core | A single-value tag repeated with different values (warning) or the same value (info) |
+| `property-attribute` | core | `og:*` tags written with `name=` instead of `property=` (warning) |
+| `tags-in-head` | core | Tags outside `<head>` (warning) |
+| `image-url` | core | `og:image` relative (error) or protocol-relative (warning) |
+| `text-encoding` | core | Double-encoded entities or HTML markup in titles and descriptions (warning) |
+| `twitter-card` | twitter | No `twitter:card`, or an unknown value (warning) |
+| `twitter-image` | twitter | `twitter:image` differs from `og:image` (info); only `og:image` is fetched |
+| `image-fetch` | image | The image couldn't be fetched, was refused by policy, or answered 4xx/5xx (error) |
+| `image-type` | image | Not a recognised image (error), or `Content-Type` disagrees with the bytes (warning) |
+| `image-format` | image | A platform rejects the format (error), doesn't document it (warning), or shows only the first frame of an animation (info). Per platform |
+| `image-minimum` | image | Below a platform's minimum, or too wide for it, so no image is shown (error, per platform) |
+| `image-maximum` | image | Over a platform's largest accepted size (warning, per platform) |
+| `image-recommended` | image | Below the recommended size, or more than 5% cropped by the card's ratio (warning, per platform) |
+| `image-file-size` | image | Over a platform's file-size limit (error) or over the size previews are reported to fail at (warning). Over 10 MB is an error for all |
+| `image-declared-size` | image | `og:image:width`/`height` don't match the image (warning) |
+| `image-mixed-content` | image | A plain-HTTP image on an HTTPS page (warning) |
+
+### Share-preview errors
+
+Errors on this route use the usual statuses and `X-Websnapper-Error` header, with a JSON body
+instead of HTML:
+
+```json
+{ "error": "upstream_error", "message": "Target returned 404 Not Found." }
+```
+
+The page answering 4xx or 5xx is a 502 `upstream_error` with `X-Websnapper-Upstream-Status`. When
+`ua` names a crawler and the page answers 401, 403 or 429, the message says it was refused when
+sent as that crawler from a non-platform address. A page that doesn't answer within
+`WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS`, or a check that runs past `WEBSNAPPER_SHARE_TIMEOUT_MS`, is a
+504 `upstream_timeout`.
+
 ## `GET /health`
 
 `200 ok` when Chromium is running. Otherwise `503` with the plain-text body `starting` and
@@ -79,7 +214,8 @@ caller's address is exempt.
 
 ## Errors
 
-A failed request **never** returns an image. It returns a short HTML page:
+A failed request **never** returns an image. `/v1/share-preview` returns its errors as JSON
+([see above](#share-preview-errors)); every other route returns a short HTML page:
 
 ```html
 <!doctype html>
@@ -100,9 +236,9 @@ stable code. Scripts should branch on the status or that header, never on the me
 | 405 | `method_not_allowed` | anything but `GET`. Sent with `Allow: GET` |
 | 429 | `rate_limited` | too many requests, or the address is temporarily banned. Sent with `Retry-After`. A request refused by a ban doesn't count towards another |
 | 500 | `internal_error` | something unexpected; details are in the server log |
-| 502 | `upstream_error` | the target answered 4xx/5xx (status in `X-Websnapper-Upstream-Status`), or could not be reached (DNS, connection, TLS) |
+| 502 | `upstream_error` | the target answered 4xx/5xx (status in `X-Websnapper-Upstream-Status`), could not be reached (DNS, connection, TLS), or redirected more than 5 times (share preview) |
 | 503 | `unavailable` | every browser slot is busy and the queue is full, or the wait for a slot timed out. Sent with `Retry-After`. From `/health`: the browser isn't running yet, with a plain-text body and no `Retry-After` |
-| 504 | `upstream_timeout` | the target didn't finish loading in time |
+| 504 | `upstream_timeout` | the target didn't finish loading in time, or a share-preview check ran out of time |
 
 A target's own error status is reported as 502, not passed through, so a target's 401 or 429
 can't be mistaken for websnapper's own.

@@ -9,6 +9,8 @@ import { buildServer } from '../src/http/server.js';
 import { createKey } from '../src/services/key-service.js';
 import type { SnapshotRequest } from '../src/services/snapshot-request.js';
 import type { SnapshotResult, Snapshotter } from '../src/services/snapshot-service.js';
+import type { SharePreviewRequest } from '../src/share/share-preview-request.js';
+import type { ShareChecker, ShareReport } from '../src/share/share-preview-service.js';
 import { quietLogger, testConfig, testDatabase } from './helpers/fixtures.js';
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -34,8 +36,22 @@ class FakeSnapshotter implements Snapshotter {
   }
 }
 
+/** A share checker that fails for a host named after an error, and returns a stub report otherwise. */
+class FakeShareChecker implements ShareChecker {
+  requests: SharePreviewRequest[] = [];
+
+  async check(request: SharePreviewRequest): Promise<ShareReport> {
+    this.requests.push(request);
+    if (request.url.hostname === 'refused.example') {
+      throw new ServiceError('upstream_error', 'Target returned 403 Forbidden.', { upstreamStatus: 403 });
+    }
+    return { url: request.url.href, summary: { errors: 1, warnings: 0, infos: 0, passes: 3 } } as unknown as ShareReport;
+  }
+}
+
 const fixture = testDatabase();
 const snapshotter = new FakeSnapshotter();
+const shareChecker = new FakeShareChecker();
 let server: Server;
 let baseUrl = '';
 let token = '';
@@ -44,7 +60,7 @@ before(async () => {
   const config = testConfig({ WEBSNAPPER_BAN_STRIKES: '50', WEBSNAPPER_RATE_LIMIT_BURST: '100', WEBSNAPPER_RATE_LIMIT_PER_MINUTE: '6000' });
   token = createKey(fixture.database, 'test', Date.now()).token;
   const guard = new RequestGuard(config, fixture.database, quietLogger());
-  server = buildServer({ config, logger: quietLogger(), guard, snapshotter });
+  server = buildServer({ config, logger: quietLogger(), guard, snapshotter, shareChecker });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -152,4 +168,33 @@ test('request targets the URL parser rejects get an error page instead of crashi
   assert.equal(await rawStatusLine('GET http://[ HTTP/1.1'), 'HTTP/1.1 400 Bad Request');
   assert.equal(await rawStatusLine('GET http://example.com/health HTTP/1.1'), 'HTTP/1.1 400 Bad Request');
   assert.equal((await get('/health', false)).status, 200);
+});
+
+test('share-preview returns the report as JSON', async () => {
+  const response = await get('/v1/share-preview?url=https%3A%2F%2Fexample.com%2F&ua=twitterbot');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/json');
+  const body = await response.json() as { url: string; summary: { errors: number } };
+  assert.equal(body.url, 'https://example.com/');
+  assert.equal(shareChecker.requests.at(-1)?.crawler, 'twitterbot');
+});
+
+test('share-preview errors are JSON with the same status and headers', async () => {
+  const invalid = await get('/v1/share-preview?url=https://example.com/&ua=googlebot');
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.headers.get('content-type'), 'application/json');
+  assert.equal(invalid.headers.get('x-websnapper-error'), 'invalid_request');
+  const invalidBody = await invalid.json() as { error: string; message: string };
+  assert.equal(invalidBody.error, 'invalid_request');
+  assert.match(invalidBody.message, /ua must be one of/);
+
+  const refused = await get('/v1/share-preview?url=https://refused.example/');
+  assert.equal(refused.status, 502);
+  assert.equal(refused.headers.get('x-websnapper-upstream-status'), '403');
+  assert.deepEqual(await refused.json(), { error: 'upstream_error', message: 'Target returned 403 Forbidden.' });
+
+  const unauthorised = await get('/v1/share-preview?url=https://example.com/', false);
+  assert.equal(unauthorised.status, 401);
+  assert.equal(unauthorised.headers.get('www-authenticate'), 'Bearer');
+  assert.equal(((await unauthorised.json()) as { error: string }).error, 'unauthorised');
 });

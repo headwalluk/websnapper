@@ -10,6 +10,12 @@ All notable changes to this project are documented here. The format is based on
 
 - `color_scheme=light|dark` on `GET /v1/snapshot` (and `--color-scheme` on `snap`) emulates
   `prefers-color-scheme`, so a site's dark styles can be captured. Omitted, nothing changes
+- `GET /v1/share-preview` and `websnapper share-preview`: check a URL's OpenGraph and Twitter
+  Card tags and its share image, and report what Facebook, X, LinkedIn and WhatsApp would show.
+  Fetched with plain HTTP like the platforms' crawlers, never Chromium. Errors on this route are
+  JSON
+- Settings `WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES` (default `true`),
+  `WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS` and `WEBSNAPPER_SHARE_TIMEOUT_MS`
 
 ## [1.0.2] - 2026-12-02
 

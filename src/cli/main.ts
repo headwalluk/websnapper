@@ -11,6 +11,7 @@ import { doctorCommand } from './commands/doctor.js';
 import { keyCreateCommand, keyListCommand, keyRevokeCommand } from './commands/keys.js';
 import { ruleAddCommand, ruleExportCommand, ruleImportCommand, ruleListCommand, ruleRemoveCommand, ruleTestCommand } from './commands/rules.js';
 import { serveCommand } from './commands/serve.js';
+import { sharePreviewCommand } from './commands/share-preview.js';
 import { configCommand } from './commands/show-config.js';
 import { snapCommand } from './commands/snap.js';
 import { viewportsCommand } from './commands/viewports.js';
@@ -21,7 +22,7 @@ const PROJECT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** The project's .env, beside package.json, wherever the command is run from. */
 const ENV_FILE_PATH = fileURLToPath(new URL('../../.env', import.meta.url));
 const COMMANDS: Command[] = [
-  serveCommand, snapCommand, viewportsCommand,
+  serveCommand, snapCommand, viewportsCommand, sharePreviewCommand,
   keyCreateCommand, keyListCommand, keyRevokeCommand,
   ruleAddCommand, ruleListCommand, ruleRemoveCommand, ruleTestCommand, ruleImportCommand, ruleExportCommand,
   banListCommand, banLiftCommand, banAddCommand,

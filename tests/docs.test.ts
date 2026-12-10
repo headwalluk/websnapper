@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { ExitCode } from '../src/cli/exit-codes.js';
 import { KNOWN_VARIABLES } from '../src/config.js';
 import { ERROR_CODES } from '../src/errors.js';
+import { CHECK_GROUPS } from '../src/share/checks.js';
 
 /** Reads a file from docs/. */
 function doc(name: string): string {
@@ -28,5 +29,12 @@ test('every setting is documented in docs/configuration.md', () => {
   const configuration = doc('configuration.md');
   for (const name of KNOWN_VARIABLES) {
     assert.ok(configuration.includes(`\`${name}\``), `${name} missing from docs/configuration.md`);
+  }
+});
+
+test('every share-preview check ID is documented in docs/api.md with its group', () => {
+  const api = doc('api.md');
+  for (const [id, group] of Object.entries(CHECK_GROUPS)) {
+    assert.match(api, new RegExp(`\\| \`${id}\` \\| ${group} \\|`), `${id} (${group}) missing from docs/api.md`);
   }
 });
