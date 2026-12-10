@@ -22,4 +22,8 @@ See `docs/development.md` for the request flow and design notes.
 
 Runtime dependencies: `puppeteer-core` only.
 
-Design history and decisions are in `dev-notes/` (untracked).
+## Project tracking
+
+This repo is tracked in HISP Projects, project 36. Use the `hisp-projects` skill: read the
+bundle at the start of a session, keep items ticked as work lands, and edit planning pages in
+HISP rather than in files. `dev-notes/` is retired.

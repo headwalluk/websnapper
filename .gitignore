@@ -9,5 +9,5 @@ data/
 ecosystem.config.cjs
 
 # Working notes and code-analysis reports stay out of a github.com repo.
-dev-notes/
+dev-notes*/
 code-analysis/
