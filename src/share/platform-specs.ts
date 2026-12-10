@@ -6,7 +6,7 @@ import type { ImageKind } from './image-probe.js';
  */
 export const SPECS_VERIFIED_ON = '2026-12-10';
 
-export const PLATFORM_IDS = ['facebook', 'x', 'linkedin', 'whatsapp'] as const;
+export const PLATFORM_IDS = ['facebook', 'whatsapp', 'linkedin', 'instagram', 'x'] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 
 /** How a platform treats an image format. */
@@ -78,6 +78,35 @@ const X_MARKUP: Source = { url: 'https://developer.x.com/en/docs/x-for-websites/
 const LINKEDIN_IMAGES: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a566445', kind: 'official' };
 const LINKEDIN_SHARING: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a521928', kind: 'official' };
 const WHATSAPP_PREVIEWS: Source = { url: 'https://developers.facebook.com/docs/whatsapp/link-previews', kind: 'official' };
+const INSTAGRAM_GUIDE: Source = { url: 'https://link.boo/guides/instagram-link-preview-not-showing', kind: 'secondary' };
+
+/** Instagram shows link cards only in DMs, from Meta's shared crawler and cache; Meta documents no layout. */
+const INSTAGRAM_SPEC: PlatformSpec = {
+  id: 'instagram',
+  label: 'Instagram (DMs)',
+  titleFrom: OG_TITLE,
+  descriptionFrom: OG_DESCRIPTION,
+  imageFrom: OG_IMAGE,
+  titleMaxChars: null,
+  descriptionMaxChars: null,
+  card: { minimum: { width: 200, height: 200 }, large: null, ratio: LANDSCAPE_RATIO, smallRatio: null, requiresTag: null },
+  maximum: null,
+  maxBytes: 8 * MIB,
+  practicalMaxBytes: null,
+  maxAspectRatio: null,
+  htmlReadBytes: MIB,
+  recommended: { width: 1200, height: 630 },
+  formats: { jpeg: 'supported', png: 'supported', gif: 'first-frame' },
+  notes: [
+    'Only DMs show a link card. Stories, captions and bio links show the link as text.',
+    'Fetched by Facebook\'s crawler into the same cache: the Sharing Debugger refreshes it. Messages already sent keep their old preview.',
+    'Meta documents no Instagram layout; these figures follow Facebook\'s.',
+  ],
+  sources: {
+    crawler: FACEBOOK_CRAWLER, htmlReadBytes: FACEBOOK_CRAWLER, formats: FACEBOOK_WEBMASTERS,
+    minimum: INSTAGRAM_GUIDE, maxBytes: INSTAGRAM_GUIDE, recommended: INSTAGRAM_GUIDE,
+  },
+};
 
 export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
   facebook: {
@@ -187,6 +216,7 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
       htmlReadBytes: WHATSAPP_PREVIEWS, userAgent: WHATSAPP_PREVIEWS, descriptionMaxChars: WHATSAPP_PREVIEWS,
     },
   },
+  instagram: INSTAGRAM_SPEC,
 };
 
 export const CRAWLER_IDS = ['websnapper', 'facebookexternalhit', 'twitterbot', 'linkedinbot', 'slackbot', 'whatsapp'] as const;

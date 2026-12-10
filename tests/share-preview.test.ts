@@ -203,6 +203,7 @@ test('size rules: too small, square, very large, too wide', async () => {
   const tiny = await sized(150, 150);
   assertLevel(tiny, 'image-minimum', 'error', 'facebook');
   assertLevel(tiny, 'image-minimum', 'error', 'whatsapp');
+  assertLevel(tiny, 'image-minimum', 'error', 'instagram');
   assert.equal(tiny.platforms.linkedin.card, 'small');
 
   const small = await sized(400, 300);

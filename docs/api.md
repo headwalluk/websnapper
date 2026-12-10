@@ -73,7 +73,7 @@ listing the presets that fit the server's `WEBSNAPPER_MAX_WIDTH_PX` and `WEBSNAP
 ## `GET /v1/share-preview`
 
 Checks a page's social share metadata (OpenGraph and Twitter Card tags) and its share image, and
-reports what Facebook, X, LinkedIn and WhatsApp would show. Returns JSON.
+reports what Facebook, WhatsApp, LinkedIn, Instagram (DMs) and X would show. Returns JSON.
 
 The page and the image are fetched with plain HTTP, the way the platforms' crawlers fetch them:
 no JavaScript runs, so tags a script adds are not seen, just as the crawlers don't see them.
@@ -146,8 +146,10 @@ problems are in `checks`. An image that can't be fetched or used is a finding, n
 - `platforms.<id>.card` is `large`, `small` or `none`, with `reason` saying why when it isn't the
   plain large card. `crop` is how much of the image that card's ratio cuts off, and from which edge.
   `*_from` names the tag each value came from (`<title>` and `description` are the HTML fallbacks)
-- `platforms` holds `facebook`, `x`, `linkedin` and `whatsapp`. Each figure behind them is in
-  `src/share/platform-specs.ts` with its source; `specs_verified_on` dates the set
+- `platforms` holds `facebook`, `whatsapp`, `linkedin`, `instagram` and `x`. Each figure behind
+  them is in `src/share/platform-specs.ts` with its source; `specs_verified_on` dates the set.
+  Instagram shows link cards only in DMs, and Meta documents no layout for them, so its figures
+  follow Facebook's. X's figures come from X's documentation, which predates its current layout
 
 ### Checks
 
