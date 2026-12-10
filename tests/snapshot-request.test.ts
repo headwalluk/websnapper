@@ -18,6 +18,14 @@ test('a bare URL gets the desktop preset and the default format', () => {
   assert.equal(request.format, 'png');
   assert.equal(request.quality, undefined);
   assert.equal(request.fullPage, false);
+  assert.equal(request.colorScheme, null);
+});
+
+test('color_scheme is light or dark', () => {
+  assert.equal(parse('url=https://example.com/&color_scheme=dark').colorScheme, 'dark');
+  assert.equal(parse('url=https://example.com/&color_scheme=light').colorScheme, 'light');
+  assert.throws(() => parse('url=https://example.com/&color_scheme=dim'), /color_scheme must be one of light, dark; got "dim"/);
+  assert.throws(() => parse('url=https://example.com/&color_scheme='), /color_scheme must be one of/);
 });
 
 test('device presets carry their user agent and scale', () => {

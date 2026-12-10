@@ -4,12 +4,14 @@ import { ServiceError } from '../errors.js';
 
 export const WAIT_MODES = ['load', 'networkidle'] as const;
 export type WaitMode = (typeof WAIT_MODES)[number];
+export const COLOR_SCHEMES = ['light', 'dark'] as const;
+export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
 const MAX_TARGET_URL_LENGTH = 4096;
 const MIN_QUALITY = 1;
 const MAX_QUALITY = 100;
 const MIN_DIMENSION_PX = 1;
-const KNOWN_PARAMETERS = new Set(['url', 'viewport', 'width', 'height', 'full', 'format', 'quality', 'wait', 'delay_ms']);
+const KNOWN_PARAMETERS = new Set(['url', 'viewport', 'width', 'height', 'full', 'format', 'quality', 'wait', 'delay_ms', 'color_scheme']);
 
 export interface SnapshotViewport {
   width: number;
@@ -30,6 +32,8 @@ export interface SnapshotRequest {
   quality: number | undefined;
   wait: WaitMode;
   delayMs: number;
+  /** Emulated prefers-color-scheme; null leaves Chromium's default. */
+  colorScheme: ColorScheme | null;
 }
 
 /** Reads a whole number parameter within bounds, recording a problem otherwise. */
@@ -145,6 +149,11 @@ export function parseSnapshotRequest(parameters: URLSearchParams, limits: Config
     problems.push(`wait must be one of ${WAIT_MODES.join(', ')}; got "${waitValue}".`);
   }
   const delayMs = integerParameter(parameters, 'delay_ms', 0, limits.maxDelayMs, problems) ?? 0;
+  const colorSchemeValue = parameters.get('color_scheme');
+  const colorScheme = COLOR_SCHEMES.find((candidate) => candidate === colorSchemeValue) ?? null;
+  if (colorSchemeValue !== null && colorScheme === null) {
+    problems.push(`color_scheme must be one of ${COLOR_SCHEMES.join(', ')}; got "${colorSchemeValue}".`);
+  }
 
   if (problems.length > 0) {
     throw new ServiceError('invalid_request', problems.join(' '));
@@ -158,5 +167,6 @@ export function parseSnapshotRequest(parameters: URLSearchParams, limits: Config
     quality: resolvedFormat === 'png' ? undefined : requestedQuality ?? limits.defaultQuality,
     wait: wait ?? 'load',
     delayMs,
+    colorScheme,
   };
 }

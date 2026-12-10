@@ -30,6 +30,7 @@ Renders a page and returns the image.
 | `quality` | 1 to 100, `jpeg` and `webp` only | the server's default (80 unless changed) |
 | `wait` | `load` (the load event) or `networkidle` (no more than 2 connections for 500 ms) | `load` |
 | `delay_ms` | extra wait after the page is ready, up to the configured maximum | `0` |
+| `color_scheme` | `light` or `dark`: the page sees that `prefers-color-scheme` | none: the browser's default, which pages treat as light |
 
 Rules:
 
@@ -40,6 +41,8 @@ Rules:
 - Full-page captures are cut off at the server's maximum height
 - A preset larger than the server's width or height limit is refused with 400, as is a bare URL
   when the default `desktop` preset (1920×1080) is over the limit
+- `color_scheme` changes only what the page's CSS and scripts see through `prefers-color-scheme`.
+  A site with no dark styles renders the same either way
 - Unknown or repeated parameters are refused with 400
 
 Examples:
@@ -48,6 +51,7 @@ Examples:
 /v1/snapshot?url=https%3A%2F%2Fexample.com%2F
 /v1/snapshot?url=https%3A%2F%2Fexample.com%2F&viewport=iphone-11&format=webp
 /v1/snapshot?url=https%3A%2F%2Fexample.com%2F&width=1280&full=1
+/v1/snapshot?url=https%3A%2F%2Fexample.com%2F&viewport=iphone-11&color_scheme=dark
 /v1/snapshot?url=https%3A%2F%2Fexample.com%2F&width=1024&height=768&format=jpeg&quality=70
 ```
 

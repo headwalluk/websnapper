@@ -9,7 +9,7 @@ import { serviceErrorResult, usageResult, withDatabase } from '../helpers.js';
 
 const STDOUT_MARKER = '-';
 /** CLI flag to API parameter, for flags that carry a value. */
-const VALUE_FLAGS = { viewport: 'viewport', width: 'width', height: 'height', format: 'format', quality: 'quality', wait: 'wait', 'delay-ms': 'delay_ms' } as const;
+const VALUE_FLAGS = { viewport: 'viewport', width: 'width', height: 'height', format: 'format', quality: 'quality', wait: 'wait', 'delay-ms': 'delay_ms', 'color-scheme': 'color_scheme' } as const;
 
 /** Turns CLI flags into the same parameters the HTTP API takes. */
 function snapshotParameters(args: ParsedArgs, url: string): URLSearchParams {
@@ -66,6 +66,6 @@ async function snap(context: CommandContext): Promise<CommandResult> {
 export const snapCommand: Command = {
   path: ['snap'],
   summary: 'Take a snapshot locally, without the HTTP server.',
-  usage: 'websnapper snap <url> --output <file|-> [--viewport <slug> | --width <px> [--height <px>]] [--full] [--format png|jpeg|webp] [--quality 1-100] [--wait load|networkidle] [--delay-ms <ms>]',
+  usage: 'websnapper snap <url> --output <file|-> [--viewport <slug> | --width <px> [--height <px>]] [--full] [--format png|jpeg|webp] [--quality 1-100] [--wait load|networkidle] [--delay-ms <ms>] [--color-scheme light|dark]',
   run: snap,
 };

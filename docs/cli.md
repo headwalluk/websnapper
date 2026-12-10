@@ -22,6 +22,7 @@ Every command accepts `--json` (one JSON object on stdout) and `--help`.
 ```
 websnapper snap <url> --output <file|-> [--viewport <slug> | --width <px> [--height <px>]] [--full]
                 [--format png|jpeg|webp] [--quality 1-100] [--wait load|networkidle] [--delay-ms <ms>]
+                [--color-scheme light|dark]
 ```
 
 Takes a snapshot through the same code the server uses (URL policy included), launching its own

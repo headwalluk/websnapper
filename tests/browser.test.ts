@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { inflateSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { BrowserHost } from '../src/browser/browser-host.js';
@@ -17,12 +18,17 @@ const hasChromium = existsSync(config.browser.chromiumPath);
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
 const TALL_PAGE_PX = 4000;
+const SCHEME_PAGE = '<style>body{margin:0;background:#fff}@media (prefers-color-scheme: dark){body{background:#000}}</style><p>scheme</p>';
+const PNG_SIGNATURE_BYTES = 8;
+const PNG_CHUNK_OVERHEAD_BYTES = 12;
 
 /** A local site: a page, a tall page, a 404, a redirect to a blocked path, and a page that never finishes. */
 function startSite(): Server {
   return createServer((request, response) => {
     if (request.url === '/') {
       response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>ok</h1><img src="/blocked/pixel.png">');
+    } else if (request.url === '/scheme') {
+      response.writeHead(200, { 'Content-Type': 'text/html' }).end(SCHEME_PAGE);
     } else if (request.url === '/tall') {
       response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<div style="height:${TALL_PAGE_PX}px">tall</div>`);
     } else if (request.url === '/redirect') {
@@ -40,6 +46,23 @@ function startSite(): Server {
 function pngSize(image: Uint8Array): { width: number; height: number } {
   const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+/** Reads the top-left pixel's RGB from a PNG. The first pixel of the first row is stored unfiltered under every filter type. */
+function firstPixel(image: Uint8Array): number[] {
+  const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+  const imageData: Uint8Array[] = [];
+  let offset = PNG_SIGNATURE_BYTES;
+  while (offset < image.byteLength) {
+    const length = view.getUint32(offset);
+    const type = String.fromCharCode(...image.slice(offset + 4, offset + 8));
+    if (type === 'IDAT') {
+      imageData.push(image.slice(offset + 8, offset + 8 + length));
+    }
+    offset += length + PNG_CHUNK_OVERHEAD_BYTES;
+  }
+  const pixels = inflateSync(Buffer.concat(imageData));
+  return [...pixels.subarray(1, 4)];
 }
 
 describe('rendering with a real Chromium', { skip: hasChromium ? false : `no Chromium at ${config.browser.chromiumPath}` }, () => {
@@ -72,6 +95,12 @@ describe('rendering with a real Chromium', { skip: hasChromium ? false : `no Chr
     assert.deepEqual([...result.image.slice(0, 4)], PNG_SIGNATURE);
     assert.deepEqual(pngSize(result.image), { width: 1366, height: 768 });
     assert.equal(result.upstreamStatus, 200);
+  });
+
+  test('color_scheme emulates prefers-color-scheme; omitted, the page renders light', async () => {
+    assert.deepEqual(firstPixel((await capture('/scheme', '&width=200&height=100&color_scheme=dark')).image), [0, 0, 0]);
+    assert.deepEqual(firstPixel((await capture('/scheme', '&width=200&height=100&color_scheme=light')).image), [255, 255, 255]);
+    assert.deepEqual(firstPixel((await capture('/scheme', '&width=200&height=100')).image), [255, 255, 255]);
   });
 
   test('renders JPEG when asked', async () => {

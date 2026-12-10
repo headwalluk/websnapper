@@ -184,6 +184,9 @@ export class SnapshotService implements Snapshotter {
         hasTouch: request.viewport.hasTouch,
         isLandscape: request.viewport.isLandscape,
       });
+      if (request.colorScheme !== null) {
+        await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: request.colorScheme }]);
+      }
       await this.enforcePolicy(page, blocked);
       const response = await this.navigate(page, request, blocked);
       if (request.delayMs > 0) {

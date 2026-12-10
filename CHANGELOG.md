@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- `color_scheme=light|dark` on `GET /v1/snapshot` (and `--color-scheme` on `snap`) emulates
+  `prefers-color-scheme`, so a site's dark styles can be captured. Omitted, nothing changes
+
 ## [1.0.2] - 2026-12-02
 
 ### Added
