@@ -7,7 +7,7 @@ import { parseArgs, stringFlag } from '../../src/cli/args.js';
 import { loadConfigFromEnvironment, type Config } from '../../src/config.js';
 import { createLogger, type Logger } from '../../src/logger.js';
 import { createSharePreviewService, createUrlPolicy } from '../../src/runtime.js';
-import { PLATFORM_IDS, PLATFORM_SPECS } from '../../src/share/platform-specs.js';
+import { PLATFORM_IDS, PLATFORM_SPECS } from '../../src/share/platforms/index.js';
 import { parseSharePreviewRequest } from '../../src/share/share-preview-request.js';
 import type { ShareReport } from '../../src/share/share-preview-service.js';
 import { openDatabase } from '../../src/store/database.js';
@@ -24,7 +24,7 @@ const MIN_QUALITY = 30;
 const MAX_QUALITY = 100;
 const DEFAULT_QUALITY = 85;
 /** Crawlers such as Twitterbot obey robots.txt. It only counts when served from the host's root. */
-const ROBOTS_TXT = 'User-agent: *\nDisallow:\n';
+const ROBOTS_TXT = 'User-agent: LinkedInBot\nAllow: /\n\nUser-agent: *\nAllow: /\n';
 
 /** Renders one test image with Chromium, at its exact pixel size. */
 async function renderImage(page: Page, kitCase: KitCase, image: KitImage, noiseOpacity: number, quality: number): Promise<Uint8Array> {

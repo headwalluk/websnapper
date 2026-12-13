@@ -1,5 +1,5 @@
 import { createSharePreviewService, createUrlPolicy } from '../../runtime.js';
-import { PLATFORM_IDS } from '../../share/platform-specs.js';
+import { PLATFORM_IDS } from '../../share/platforms/index.js';
 import { parseSharePreviewRequest } from '../../share/share-preview-request.js';
 import type { ShareReport } from '../../share/share-preview-service.js';
 import { stringFlag } from '../args.js';

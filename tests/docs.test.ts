@@ -5,6 +5,7 @@ import { ExitCode } from '../src/cli/exit-codes.js';
 import { KNOWN_VARIABLES } from '../src/config.js';
 import { ERROR_CODES } from '../src/errors.js';
 import { CHECK_GROUPS } from '../src/share/checks.js';
+import { PLATFORM_IDS } from '../src/share/platforms/index.js';
 
 /** Reads a file from docs/. */
 function doc(name: string): string {
@@ -36,5 +37,12 @@ test('every share-preview check ID is documented in docs/api.md with its group',
   const api = doc('api.md');
   for (const [id, group] of Object.entries(CHECK_GROUPS)) {
     assert.match(api, new RegExp(`\\| \`${id}\` \\| ${group} \\|`), `${id} (${group}) missing from docs/api.md`);
+  }
+});
+
+test('every share-preview platform is named in docs/api.md', () => {
+  const platformsLine = doc('api.md').split('\n').find((line) => line.startsWith('- `platforms` holds')) ?? '';
+  for (const platform of PLATFORM_IDS) {
+    assert.ok(platformsLine.includes(`\`${platform}\``), `${platform} missing from the platforms line in docs/api.md`);
   }
 });

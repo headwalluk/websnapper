@@ -7,7 +7,8 @@ import { TransportError, type FetchResult, type ShareFetcher } from './fetcher.j
 import { findTags } from './html-tags.js';
 import { PROBE_BYTES, probeImage } from './image-probe.js';
 import { collectMetadata, firstValue, DESCRIPTION_FIELD } from './metadata.js';
-import { CRAWLERS, PLATFORM_IDS, PLATFORM_SPECS, SPECS_VERIFIED_ON, websnapperUserAgent, type CrawlerId, type PlatformId } from './platform-specs.js';
+import { CRAWLERS, websnapperUserAgent, type CrawlerId } from './crawlers.js';
+import { PLATFORM_IDS, PLATFORM_SPECS, type PlatformId } from './platforms/index.js';
 import type { SharePreviewRequest } from './share-preview-request.js';
 
 /** Bytes of HTML read; Facebook's crawler reads this much. */
@@ -38,6 +39,9 @@ export interface PlatformReport {
   reason: string | null;
   crop: { ratio: number; axis: 'width' | 'height'; percent: number } | null;
   notes: readonly string[];
+  /** When the platform's figures were last checked, and against what. */
+  verified_on: string;
+  verified_by: string;
 }
 
 /** The JSON body of GET /v1/share-preview. Shape: docs/api.md#get-v1share-preview */
@@ -68,7 +72,6 @@ export interface ShareReport {
   platforms: Record<PlatformId, PlatformReport>;
   summary: Record<'errors' | 'warnings' | 'infos' | 'passes', number>;
   egress: string;
-  specs_verified_on: string;
 }
 
 /** Anything that can check a URL's share metadata; the HTTP layer depends only on this. */
@@ -237,6 +240,8 @@ export class SharePreviewService implements ShareChecker {
         reason: view.reason,
         crop,
         notes: spec.notes,
+        verified_on: spec.verified.on,
+        verified_by: spec.verified.by,
       };
       return [platform, platformReport];
     })) as Record<PlatformId, PlatformReport>;
@@ -268,7 +273,6 @@ export class SharePreviewService implements ShareChecker {
       platforms,
       summary: { errors: count('error'), warnings: count('warning'), infos: count('info'), passes: count('pass') },
       egress: EGRESS_NOTE,
-      specs_verified_on: SPECS_VERIFIED_ON,
     };
   }
 }

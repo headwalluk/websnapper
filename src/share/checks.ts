@@ -1,6 +1,7 @@
 import { IMAGE_MIME_TYPES, type ImageProbe } from './image-probe.js';
 import { DESCRIPTION_FIELD, firstValue, metadataWithin, resolveField, valuesOf, type PageMetadata } from './metadata.js';
-import { PLATFORM_IDS, PLATFORM_SPECS, type FormatSupport, type PlatformId, type PlatformSpec, type RatioRange, type Size } from './platform-specs.js';
+import { PLATFORM_IDS, PLATFORM_SPECS, type PlatformId } from './platforms/index.js';
+import { KIB, type FormatSupport, type PlatformSpec, type RatioRange, type Size } from './platforms/platform-spec.js';
 
 export const CHECK_LEVELS = ['error', 'warning', 'info', 'pass'] as const;
 export type CheckLevel = (typeof CHECK_LEVELS)[number];
@@ -114,7 +115,6 @@ const REDIRECT_WARNING_HOPS = 2;
 /** Crops up to this share of an edge pass as "about the right ratio". */
 const CROP_TOLERANCE_PERCENT = 5;
 const PERCENT = 100;
-const KIB = 1024;
 const TWITTER_CARD_TYPES = new Set(['summary', 'summary_large_image', 'app', 'player']);
 /** Keys that may legitimately repeat: arrays in the OpenGraph protocol. */
 const REPEATABLE_PREFIXES = ['og:image', 'og:video', 'og:audio', 'og:locale:alternate', 'article:tag', 'article:author'];
@@ -408,9 +408,9 @@ function probedImageChecks(list: CheckList, inspection: Inspection, image: Image
   const agrees = (MIME_ALIASES[servedAs] ?? servedAs) === (probe.format === null ? '' : IMAGE_MIME_TYPES[probe.format]);
   list.add('image-type', agrees ? 'pass' : 'warning', agrees ? `${format.toUpperCase()}, served as ${servedAs}.`
     : `The bytes are ${format.toUpperCase()} but it is served as "${servedAs || '(none)'}".`, `${format} / ${servedAs || '(none)'}`);
-  const views = new Map(PLATFORM_IDS.map((platform) => [platform, platformView(PLATFORM_SPECS[platform], inspection)]));
+  const views = new Map(PLATFORM_IDS.map((platform) => [PLATFORM_SPECS[platform], platformView(PLATFORM_SPECS[platform], inspection)]));
   const viewOf = (spec: PlatformSpec): PlatformView | undefined => {
-    const view = views.get(spec.id);
+    const view = views.get(spec);
     return view?.imageChecked === true ? view : undefined;
   };
   list.perPlatform('image-format', `${format.toUpperCase()} is accepted.`, (spec) => formatFinding(spec, viewOf(spec), probe));

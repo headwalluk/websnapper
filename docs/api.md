@@ -73,7 +73,7 @@ listing the presets that fit the server's `WEBSNAPPER_MAX_WIDTH_PX` and `WEBSNAP
 ## `GET /v1/share-preview`
 
 Checks a page's social share metadata (OpenGraph and Twitter Card tags) and its share image, and
-reports what Facebook, WhatsApp, LinkedIn, Instagram (DMs) and X would show. Returns JSON.
+reports what Facebook, WhatsApp and X would show. Returns JSON.
 
 The page and the image are fetched with plain HTTP, the way the platforms' crawlers fetch them:
 no JavaScript runs, so tags a script adds are not seen, just as the crawlers don't see them.
@@ -124,18 +124,18 @@ problems are in `checks`. An image that can't be fetched or used is a finding, n
   "checks": [
     { "id": "og-description", "group": "core", "level": "warning", "message": "No og:description." },
     { "id": "image-file-size", "group": "image", "level": "pass", "message": "180 KB is within the limit.",
-      "platforms": ["facebook", "x", "linkedin", "whatsapp"] }
+      "platforms": ["facebook", "whatsapp", "x"] }
   ],
   "platforms": {
     "facebook": { "label": "Facebook", "title": "Example", "title_from": "og:title",
                   "description": "…", "description_from": "description",
                   "image_url": "https://www.example.com/card.png", "image_from": "og:image",
                   "card": "large", "reason": null,
-                  "crop": { "ratio": 1.91, "axis": "height", "percent": 0.3 }, "notes": ["…"] }
+                  "crop": { "ratio": 1.91, "axis": "height", "percent": 0.3 }, "notes": ["…"],
+                  "verified_on": "2026-12-13", "verified_by": "real shares" }
   },
   "summary": { "errors": 0, "warnings": 1, "infos": 0, "passes": 24 },
-  "egress": "Fetched from the websnapper host. …",
-  "specs_verified_on": "2026-12-13"
+  "egress": "Fetched from the websnapper host. …"
 }
 ```
 
@@ -145,12 +145,12 @@ problems are in `checks`. An image that can't be fetched or used is a finding, n
   is set. Its `format` is judged from the bytes, not the extension or `Content-Type`
 - `platforms.<id>.card` is `large`, `small` or `none`, with `reason` saying why when it isn't the
   plain large card. `crop` is how much of the image that card's ratio cuts off, and from which edge.
-  WhatsApp keeps the image's own shape from 1:1 to 4:1 and crops only outside that
+  WhatsApp keeps the image's own shape from 1:1 to 4:1 and crops only outside that.
   `*_from` names the tag each value came from (`<title>` and `description` are the HTML fallbacks)
-- `platforms` holds `facebook`, `whatsapp`, `linkedin`, `instagram` and `x`. Each figure behind
-  them is in `src/share/platform-specs.ts` with its source; `specs_verified_on` dates the set.
-  Instagram shows link cards only in DMs, and Meta documents no layout for them, so its figures
-  follow Facebook's. X's figures come from X's documentation, which predates its current layout
+- `platforms` holds `facebook`, `whatsapp` and `x`. More may be added, so ignore keys you don't
+  know. `verified_on` dates a platform's figures, and `verified_by` says what they were checked
+  against: `real shares`, or only the platform's `documentation`. X's are from its documentation,
+  which predates its current layout. Each figure and its source is in `src/share/platforms/`
 
 ### Checks
 

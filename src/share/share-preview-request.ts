@@ -1,6 +1,6 @@
 import { ServiceError } from '../errors.js';
 import { checkParameterNames, targetUrl } from '../services/snapshot-request.js';
-import { CRAWLER_IDS, type CrawlerId } from './platform-specs.js';
+import { CRAWLER_IDS, type CrawlerId } from './crawlers.js';
 
 const KNOWN_PARAMETERS = new Set(['url', 'ua']);
 

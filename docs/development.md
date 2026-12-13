@@ -60,7 +60,7 @@ Steps 1–3 as above, then:
    keeps the social tags
 4. The share image is fetched the same way and `probeImage` reads its format and size from the
    header bytes
-5. `runChecks` and `platformView` compare it all with `src/share/platform-specs.ts`
+5. `runChecks` and `platformView` compare it all with each platform in `src/share/platforms/`
 
 The network sits behind `Transport` and `Resolver` interfaces, so `tests/share-preview.test.ts`
 runs every fixture without sockets. `nodeTransport` (node:http/https) is the real one.
@@ -85,10 +85,21 @@ runs every fixture without sockets. `nodeTransport` (node:http/https) is the rea
 Add it to `src/config.ts` (including `KNOWN_VARIABLES`), `.env.sample` and
 `docs/configuration.md` in the same change. Tests fail if any of the three disagree.
 
-## Changing platform figures
+## Adding, changing or removing a platform
 
-Every figure in `src/share/platform-specs.ts` names its source. Change the figure and its source
-together, and update `SPECS_VERIFIED_ON`. Check IDs in `src/share/checks.ts` are a public
+Each share-preview platform is one file in `src/share/platforms/` that exports a `PlatformSpec`.
+`index.ts` lists the live ones; the checks, the JSON report, the CLI table and the share test kit
+all follow that list.
+
+- **Add**: write the file, add it to `REGISTRY` in `index.ts`, and name its ID in `docs/api.md` (a
+  test checks). If it crawls with its own user agent, add that to `src/share/crawlers.ts`
+- **Remove**: take it out of `REGISTRY` and the docs, and delete the file
+- **Check against real shares**: `npm run share-test-kit` generates test pages to host, and
+  predicts what each platform shows for them
+
+
+Every figure names its source. Change the figure and its source together, and update the
+platform's `verified` date. Check IDs in `src/share/checks.ts` are a public
 contract: add new ones rather than renaming, and list them in `docs/api.md` (a test checks).
 
 ## Adding an error code

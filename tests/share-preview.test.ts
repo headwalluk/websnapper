@@ -143,7 +143,7 @@ test('a page with only a <title> reports the missing tags and the fallback', asy
   assertLevel(report, 'og-description', 'warning');
   assertLevel(report, 'twitter-card', 'warning');
   assert.equal(report.image, null);
-  assert.equal(report.platforms.linkedin.title_from, '<title>');
+  assert.equal(report.platforms.facebook.title_from, '<title>');
   assert.equal(report.platforms.facebook.description_from, 'description');
   assert.equal(report.platforms.facebook.card, 'none');
 });
@@ -179,7 +179,6 @@ test('format support differs per platform: WebP, SVG and animated GIF', async ()
   const webp = await check(new FakeWeb()
     .on('https://example.com/', page(goodHead('https://example.com/card.webp')))
     .on('https://example.com/card.webp', { headers: { 'Content-Type': 'image/webp' }, body: imageBytes.webpLossy(1200, 630) }), 'url=https://example.com/');
-  assertLevel(webp, 'image-format', 'warning', 'linkedin');
   assertLevel(webp, 'image-format', 'pass', 'facebook');
   assertLevel(webp, 'image-format', 'pass', 'whatsapp');
   assertLevel(webp, 'image-format', 'pass', 'x');
@@ -188,6 +187,7 @@ test('format support differs per platform: WebP, SVG and animated GIF', async ()
     .on('https://example.com/', page(goodHead('https://example.com/card.svg')))
     .on('https://example.com/card.svg', { headers: { 'Content-Type': 'image/svg+xml' }, body: imageBytes.svg() }), 'url=https://example.com/');
   assertLevel(svg, 'image-format', 'error', 'x');
+  assertLevel(svg, 'image-format', 'warning', 'facebook');
   assert.equal(svg.platforms.x.card, 'none');
 
   const gif = await check(new FakeWeb()
@@ -206,8 +206,6 @@ test('size rules: too small, square, very large, too wide', async () => {
   assertLevel(tiny, 'image-minimum', 'error', 'facebook');
   assert.equal(tiny.platforms.whatsapp.card, 'small');
   assertLevel(tiny, 'image-recommended', 'warning', 'whatsapp');
-  assertLevel(tiny, 'image-minimum', 'error', 'instagram');
-  assert.equal(tiny.platforms.linkedin.card, 'small');
 
   const small = await sized(400, 300);
   assert.equal(small.platforms.facebook.card, 'small');
