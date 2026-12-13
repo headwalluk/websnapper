@@ -7,8 +7,8 @@ export interface MetaEntry {
   /** Which attribute named it. */
   attribute: 'property' | 'name';
   inHead: boolean;
-  /** Character offset of the tag in the document. */
-  offset: number;
+  /** Bytes of the document before the tag. */
+  byteOffset: number;
 }
 
 export interface PageMetadata {
@@ -16,6 +16,7 @@ export interface PageMetadata {
   entries: MetaEntry[];
   /** The first <title> in the head, else the first anywhere. */
   title: string | null;
+  titleByteOffset: number | null;
   canonical: string | null;
 }
 
@@ -30,25 +31,31 @@ function isReported(key: string): boolean {
   return key === DESCRIPTION_FIELD || SOCIAL_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
-/** Gathers the social meta tags, the title and the canonical link from a document's tags. */
-export function collectMetadata(tags: readonly FoundTag[]): PageMetadata {
+/** Gathers the social meta tags, the title and the canonical link from a document and its tags. */
+export function collectMetadata(source: string, tags: readonly FoundTag[]): PageMetadata {
   const entries: MetaEntry[] = [];
   let title: string | null = null;
   let titleInHead = false;
+  let titleByteOffset: number | null = null;
   let canonical: string | null = null;
+  let byteOffset = 0;
+  let measuredTo = 0;
   for (const tag of tags) {
+    byteOffset += Buffer.byteLength(source.slice(measuredTo, tag.offset));
+    measuredTo = tag.offset;
     if (tag.name === 'meta') {
       const property = tag.attributes.get('property');
       const name = tag.attributes.get('name');
       const key = (property ?? name ?? '').trim().toLowerCase();
       const content = tag.attributes.get('content');
       if (content !== undefined && isReported(key)) {
-        entries.push({ key, value: content.trim(), attribute: property === undefined ? 'name' : 'property', inHead: tag.inHead, offset: tag.offset });
+        entries.push({ key, value: content.trim(), attribute: property === undefined ? 'name' : 'property', inHead: tag.inHead, byteOffset });
       }
     } else if (tag.name === 'title') {
       if (title === null || (tag.inHead && !titleInHead)) {
         title = tag.text;
         titleInHead = tag.inHead;
+        titleByteOffset = byteOffset;
       }
     } else {
       const rel = (tag.attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
@@ -57,7 +64,18 @@ export function collectMetadata(tags: readonly FoundTag[]): PageMetadata {
       }
     }
   }
-  return { entries, title, canonical };
+  return { entries, title, titleByteOffset, canonical };
+}
+
+/** The metadata a crawler sees when it reads only the first readBytes of the document. */
+export function metadataWithin(metadata: PageMetadata, readBytes: number): PageMetadata {
+  const titleSeen = metadata.titleByteOffset !== null && metadata.titleByteOffset <= readBytes;
+  return {
+    ...metadata,
+    entries: metadata.entries.filter((entry) => entry.byteOffset <= readBytes),
+    title: titleSeen ? metadata.title : null,
+    titleByteOffset: titleSeen ? metadata.titleByteOffset : null,
+  };
 }
 
 /** Every value given for a key, in document order. */

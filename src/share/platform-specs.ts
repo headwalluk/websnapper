@@ -56,8 +56,6 @@ export interface PlatformSpec {
   /** Largest image, in pixels, where a source gives one. */
   maximum: Size | null;
   maxBytes: number;
-  /** Bytes above which previews are reported to fail in practice, below the documented cap. */
-  practicalMaxBytes: number | null;
   /** Bytes of HTML the crawler reads; tags beyond this are not seen. */
   htmlReadBytes: number | null;
   recommended: Size;
@@ -83,7 +81,7 @@ const X_MARKUP: Source = { url: 'https://developer.x.com/en/docs/x-for-websites/
 const LINKEDIN_IMAGES: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a566445', kind: 'official' };
 const LINKEDIN_SHARING: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a521928', kind: 'official' };
 const WHATSAPP_PREVIEWS: Source = { url: 'https://developers.facebook.com/docs/whatsapp/link-previews', kind: 'official' };
-const WHATSAPP_OBSERVED: Source = { url: 'WhatsApp Web, 2026-12-13, with tools/share-test-kit', kind: 'observed' };
+const WHATSAPP_OBSERVED: Source = { url: 'WhatsApp Web and Android, 2026-12-13, with tools/share-test-kit', kind: 'observed' };
 const FACEBOOK_OBSERVED: Source = { url: 'Facebook post on desktop web, 2026-12-13', kind: 'observed' };
 const INSTAGRAM_GUIDE: Source = { url: 'https://link.boo/guides/instagram-link-preview-not-showing', kind: 'secondary' };
 
@@ -99,7 +97,6 @@ const INSTAGRAM_SPEC: PlatformSpec = {
   card: { minimum: { width: 200, height: 200 }, large: null, ratio: LANDSCAPE, smallRatio: null, requiresTag: null },
   maximum: null,
   maxBytes: 8 * MIB,
-  practicalMaxBytes: null,
   htmlReadBytes: MIB,
   recommended: { width: 1200, height: 630 },
   formats: { jpeg: 'supported', png: 'supported', gif: 'first-frame' },
@@ -126,7 +123,6 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     card: { minimum: { width: 200, height: 200 }, large: { width: 600, height: 315 }, ratio: LANDSCAPE, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 8 * MIB,
-    practicalMaxBytes: null,
     htmlReadBytes: MIB,
     recommended: { width: 1200, height: 630 },
     formats: { jpeg: 'supported', png: 'supported', webp: 'supported', gif: 'first-frame' },
@@ -154,7 +150,6 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     },
     maximum: { width: 4096, height: 4096 },
     maxBytes: 5 * MIB,
-    practicalMaxBytes: null,
     htmlReadBytes: null,
     recommended: { width: 1200, height: 600 },
     formats: { jpeg: 'supported', png: 'supported', webp: 'supported', gif: 'first-frame', svg: 'unsupported' },
@@ -180,7 +175,6 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     card: { minimum: { width: 1, height: 1 }, large: { width: 201, height: 1 }, ratio: LANDSCAPE, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 5 * MIB,
-    practicalMaxBytes: null,
     htmlReadBytes: null,
     recommended: { width: 1200, height: 627 },
     formats: { jpeg: 'supported', png: 'supported', gif: 'supported' },
@@ -206,14 +200,13 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     card: { minimum: { width: 1, height: 1 }, large: { width: 300, height: 1 }, ratio: { min: 1, max: 4 }, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 600 * KIB,
-    practicalMaxBytes: 300 * KIB,
     htmlReadBytes: 300 * KIB,
     recommended: { width: 1200, height: 630 },
     formats: { webp: 'supported' },
     notes: [
       'The <head> must be within the first 300 KB of the HTML.',
-      'Previews are reported to fail above about 300 KB, below the documented 600 KB. WhatsApp Web showed a 360 KB image.',
       'The image keeps its own shape from 1:1 to 4:1. Below 300 px wide it is a small square thumbnail.',
+      'WhatsApp Web crops a tall image to a square; the Android app shows more of it, to about 0.72:1.',
     ],
     sources: {
       large: WHATSAPP_PREVIEWS, maxBytes: WHATSAPP_PREVIEWS, ratio: WHATSAPP_OBSERVED, smallRatio: WHATSAPP_OBSERVED, webp: WHATSAPP_OBSERVED,

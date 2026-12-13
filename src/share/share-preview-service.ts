@@ -156,8 +156,7 @@ export class SharePreviewService implements ShareChecker {
     const contentType = page.response.headers['content-type'] ?? null;
     const isHtml = HTML_CONTENT_TYPE_PATTERN.test(contentType ?? '');
     const html = isHtml ? decodeHtml(page.response.body, contentType) : '';
-    const metadata = collectMetadata(isHtml ? findTags(html) : []);
-    const lastOffset = metadata.entries.reduce((latest, entry) => Math.max(latest, entry.offset), -1);
+    const metadata = collectMetadata(html, isHtml ? findTags(html) : []);
     const ogImage = firstValue(metadata, 'og:image');
     const twitterImage = firstValue(metadata, 'twitter:image');
     const imageField = ogImage === null ? 'twitter:image' : 'og:image';
@@ -173,7 +172,7 @@ export class SharePreviewService implements ShareChecker {
         isHtml,
         complete: page.response.complete,
         readLimitBytes: PAGE_READ_BYTES,
-        lastTagByte: lastOffset === -1 ? null : Buffer.byteLength(html.slice(0, lastOffset)),
+        lastTagByte: metadata.entries.at(-1)?.byteOffset ?? null,
       },
       metadata,
       image: declaredImage === null ? null : await this.inspectImage(imageField, declaredImage, page, userAgent, signal),

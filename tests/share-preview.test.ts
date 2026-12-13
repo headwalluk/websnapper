@@ -251,7 +251,7 @@ test('X needs summary_large_image for the large card', async () => {
   assert.equal(report.platforms.x.crop?.ratio, 1);
 });
 
-test('file size: over the read cap, over WhatsApp\'s limit, and near it', async () => {
+test('file size: over the read cap, over WhatsApp\'s limit, and under it', async () => {
   const withBytes = (bytes: number): Promise<ShareReport> => {
     const body = new Uint8Array(bytes);
     body.set(imageBytes.png(1200, 630));
@@ -266,7 +266,7 @@ test('file size: over the read cap, over WhatsApp\'s limit, and near it', async 
   assert.equal(big.platforms.whatsapp.card, 'none');
   assertLevel(big, 'image-minimum', 'pass', 'whatsapp');
   assert.equal(big.platforms.facebook.card, 'large');
-  assertLevel(await withBytes(400 * KIB), 'image-file-size', 'warning', 'whatsapp');
+  assertLevel(await withBytes(400 * KIB), 'image-file-size', 'pass', 'whatsapp');
 });
 
 test('image problems are findings, not errors: 404, wrong Content-Type, not an image, mixed content', async () => {
@@ -381,6 +381,15 @@ test('a non-HTML page and tags past WhatsApp\'s 300 KB are reported', async () =
     .on('https://cdn.example.com/card.png', { headers: PNG, body: imageBytes.png(1200, 630) }), 'url=https://example.com/');
   assertLevel(late, 'page-size', 'error', 'whatsapp');
   assertLevel(late, 'page-size', 'pass', 'facebook');
+  assert.equal(late.platforms.whatsapp.card, 'none');
+  assert.match(late.platforms.whatsapp.reason ?? '', /past the first 300 KB/);
+  assert.equal(late.platforms.whatsapp.title, null);
+  assert.equal(late.platforms.facebook.card, 'large');
+
+  const split = await check(new FakeWeb()
+    .on('https://example.com/', page(`<title>Early title</title>${padding}${goodHead()}`))
+    .on('https://cdn.example.com/card.png', { headers: PNG, body: imageBytes.png(1200, 630) }), 'url=https://example.com/');
+  assert.equal(split.platforms.whatsapp.title, 'Early title');
 });
 
 test('a page in another charset is decoded', async () => {

@@ -1,5 +1,5 @@
 import { IMAGE_MIME_TYPES, type ImageProbe } from './image-probe.js';
-import { DESCRIPTION_FIELD, firstValue, resolveField, valuesOf, type PageMetadata } from './metadata.js';
+import { DESCRIPTION_FIELD, firstValue, metadataWithin, resolveField, valuesOf, type PageMetadata } from './metadata.js';
 import { PLATFORM_IDS, PLATFORM_SPECS, type FormatSupport, type PlatformId, type PlatformSpec, type RatioRange, type Size } from './platform-specs.js';
 
 export const CHECK_LEVELS = ['error', 'warning', 'info', 'pass'] as const;
@@ -152,7 +152,8 @@ export function cropFor(width: number, height: number, ratio: number): PlatformV
 
 /** Works out what a platform would show for this page: fields, card layout and crop. */
 export function platformView(spec: PlatformSpec, inspection: Inspection): PlatformView {
-  const { metadata, image } = inspection;
+  const { image } = inspection;
+  const metadata = spec.htmlReadBytes === null ? inspection.metadata : metadataWithin(inspection.metadata, spec.htmlReadBytes);
   const resolvedImage = resolveField(metadata, spec.imageFrom);
   const imageChecked = image !== null && resolvedImage !== null && resolvedImage.value === image.declared;
   const probe = imageChecked ? image.probe : null;
@@ -176,7 +177,9 @@ export function platformView(spec: PlatformSpec, inspection: Inspection): Platfo
   }
   if (resolvedImage === null) {
     card = 'none';
-    reason = `No ${spec.imageFrom.join(' or ')}.`;
+    reason = spec.htmlReadBytes !== null && resolveField(inspection.metadata, spec.imageFrom) !== null
+      ? `The image tag is past the first ${sizeText(spec.htmlReadBytes)} of HTML, which is all ${spec.label} reads.`
+      : `No ${spec.imageFrom.join(' or ')}.`;
   } else if (!imageChecked) {
     reason = `${resolvedImage.from} was not fetched; the card assumes it is usable.`;
   } else if (image.error !== null || probe === null || probe.format === null) {
@@ -478,10 +481,6 @@ function fileSizeCheck(list: CheckList, image: ImageInspection): void {
       let finding: { level: CheckLevel; message: string } | null = null;
       if (bytes > spec.maxBytes) {
         finding = { level: 'error', message: `${sizeText(bytes)} is over ${spec.label}'s ${sizeText(spec.maxBytes)} limit.` };
-      } else if (spec.practicalMaxBytes !== null && bytes > spec.practicalMaxBytes) {
-        finding = { level: 'warning', message: `${sizeText(bytes)}; ${spec.label} previews are reported to fail above ${sizeText(spec.practicalMaxBytes)}.` };
-      } else {
-        // Within both limits.
       }
       return finding;
     });
