@@ -23,6 +23,8 @@ const NOISE_OPACITIES = [0.35, 0.7, 1];
 const MIN_QUALITY = 30;
 const MAX_QUALITY = 100;
 const DEFAULT_QUALITY = 85;
+/** Crawlers such as Twitterbot obey robots.txt. It only counts when served from the host's root. */
+const ROBOTS_TXT = 'User-agent: *\nDisallow:\n';
 
 /** Renders one test image with Chromium, at its exact pixel size. */
 async function renderImage(page: Page, kitCase: KitCase, image: KitImage, noiseOpacity: number, quality: number): Promise<Uint8Array> {
@@ -58,7 +60,7 @@ async function renderToSize(page: Page, kitCase: KitCase, image: KitImage, targe
   return best;
 }
 
-/** Writes every case page and image, and the index, under the output directory. */
+/** Writes every case page and image, the index and robots.txt, under the output directory. */
 async function generate(config: Config, logger: Logger, baseUrl: URL, outDirectory: string): Promise<void> {
   const host = new BrowserHost(config.browser, logger.child('browser'));
   try {
@@ -88,6 +90,7 @@ async function generate(config: Config, logger: Logger, baseUrl: URL, outDirecto
     await host.close();
   }
   await writeFile(join(outDirectory, 'index.html'), indexPage());
+  await writeFile(join(outDirectory, 'robots.txt'), ROBOTS_TXT);
   logger.info(`Wrote ${KIT_CASES.length} cases to ${outDirectory}. Upload it so that ${baseUrl.href} serves its index.html.`);
 }
 

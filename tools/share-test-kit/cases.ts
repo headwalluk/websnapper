@@ -142,28 +142,31 @@ export function imageMarkup(kitCase: KitCase, image: KitImage, noiseOpacity: num
   const square = cropBox(image.width, image.height, 1);
   const label = `${kitCase.slug.slice(0, 2)}  ${image.width}x${image.height} ${image.format.toUpperCase()}`;
   const fontPx = Math.max(10, Math.round(Math.min(image.width, image.height) / 9));
+  const borderPx = Math.max(2, Math.round(fontPx / 6));
   const noise = noiseOpacity <= 0 ? '' : `<canvas id="noise" width="${image.width}" height="${image.height}" style="opacity:${noiseOpacity}"></canvas>
 <script>
+{
   const context = document.getElementById('noise').getContext('2d');
   const pixels = context.createImageData(${image.width}, ${image.height});
   let seed = ${NOISE_SEED};
   for (let index = 0; index < pixels.data.length; index += 1) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    pixels.data[index] = index % 4 === 3 ? 255 : seed & 255;
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    pixels.data[index] = index % 4 === 3 ? 255 : (seed >>> 16) & 255;
   }
   context.putImageData(pixels, 0, 0);
+}
 </script>`;
   return `<!doctype html><html><head><style>
   html, body { margin: 0; width: ${image.width}px; height: ${image.height}px; overflow: hidden; }
   body { background: ${kitCase.colour}; position: relative; font: bold ${fontPx}px sans-serif; color: #fff; }
   #noise { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .frame { position: absolute; inset: 0; border: ${Math.max(2, Math.round(fontPx / 6))}px solid #fff; }
+  .frame { position: absolute; inset: 0; border: ${borderPx}px solid #fff; }
   .crop { position: absolute; border: 2px dashed; }
   .landscape { border-color: #fde047; }
   .square { border-color: #000; }
   .cross { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; border-radius: 50%; border: 3px solid #fff; }
   .label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; text-shadow: 0 2px 4px #000; }
-  .corner { position: absolute; font-size: ${Math.max(8, Math.round(fontPx / 3))}px; padding: 4px 8px; }
+  .corner { position: absolute; font-size: ${Math.max(8, Math.round(fontPx / 3))}px; margin: ${borderPx}px; padding: 4px 8px; }
 </style></head><body>
   ${noise}
   <div class="crop landscape" style="left:${landscape.left}px;top:${landscape.top}px;width:${landscape.width}px;height:${landscape.height}px"></div>
