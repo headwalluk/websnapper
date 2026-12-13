@@ -186,7 +186,7 @@ that pass share one. A check that doesn't apply (no image, a non-HTML page) is l
 | `image-fetch` | image | The image couldn't be fetched, was refused by policy, or answered 4xx/5xx (error) |
 | `image-type` | image | Not a recognised image (error), or `Content-Type` disagrees with the bytes (warning) |
 | `image-format` | image | A platform rejects the format (error), doesn't document it (warning), or shows only the first frame of an animation (info). Per platform |
-| `image-minimum` | image | Below a platform's minimum, or too wide for it, so no image is shown (error, per platform) |
+| `image-minimum` | image | Below a platform's minimum, so no image is shown (error, per platform) |
 | `image-maximum` | image | Over a platform's largest accepted size (warning, per platform) |
 | `image-recommended` | image | Below the recommended size, only a small thumbnail, or more than 5% cropped by the card's ratio (warning, per platform) |
 | `image-file-size` | image | Over a platform's file-size limit (error) or over the size previews are reported to fail at (warning). Over 10 MB is an error for all |

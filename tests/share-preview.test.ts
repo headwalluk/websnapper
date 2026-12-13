@@ -209,6 +209,8 @@ test('size rules: too small, square, very large, too wide', async () => {
 
   const small = await sized(400, 300);
   assert.equal(small.platforms.facebook.card, 'small');
+  assert.equal((await sized(400, 210)).platforms.facebook.card, 'small');
+  assert.equal((await sized(500, 262)).platforms.facebook.card, 'large');
 
   const square = await sized(5000, 5000);
   assertLevel(square, 'image-maximum', 'warning', 'x');
