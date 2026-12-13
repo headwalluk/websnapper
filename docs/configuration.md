@@ -6,7 +6,8 @@ process environment, which wins. Every setting has a safe default. Invalid or un
 `websnapper config`.
 
 `WEBSNAPPER_ENV_FILE` (environment only) points at a different settings file, for example
-`/etc/websnapper/websnapper.env` under systemd.
+`/etc/websnapper/websnapper.env` under systemd. The default `.env` may be missing, but a file named
+here must exist.
 
 API keys, URL rules and bans are not settings: they live in the database and are managed with
 the [CLI](cli.md).
@@ -40,6 +41,11 @@ request appears to come from the proxy, and one noisy client gets the proxy bann
 Only `http` and `https` targets are ever accepted. With `allow-list` and scope `all`, pages
 render without anything they load from hosts that aren't allowed (CDNs, fonts); use scope
 `navigation` if that is a problem. An `allow-list` with no rules refuses everything.
+
+Pages can't open popups under any policy. With scope `all` they can't start service workers or
+shared workers either, because Chromium doesn't show websnapper those requests. **WebSocket and
+WebRTC connections are not checked**: if pages must not reach your internal network, also block it
+with a firewall (see [deployment](deployment.md#exposed-beyond-the-lan)).
 
 Rules are managed with `websnapper rule`; `config/` has ready-made block-list templates (private
 networks, HTTPS only). See the [CLI](cli.md#url-rules).

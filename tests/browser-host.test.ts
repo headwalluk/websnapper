@@ -38,6 +38,20 @@ test('the server launch options leave signal handling to websnapper', () => {
   assert.equal(chromiumLaunchOptions(settings, true).handleSIGINT, true);
 });
 
+test('closing the host during a launch closes the browser that launch produces', async () => {
+  const browser = new FakeBrowser();
+  let finishLaunch = (): void => undefined;
+  const host = new BrowserHost(settings, quietLogger(), () => new Promise<Browser>((resolve) => {
+    finishLaunch = () => resolve(browser as unknown as Browser);
+  }));
+  const started = assert.rejects(host.start(), /closed while Chromium was starting/);
+  const closed = host.close();
+  finishLaunch();
+  await Promise.all([started, closed]);
+  assert.equal(browser.connected, false);
+  assert.equal(host.isReady(), false);
+});
+
 test('a crashed browser is relaunched without waiting for a snapshot, with backoff', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   const browsers: FakeBrowser[] = [];

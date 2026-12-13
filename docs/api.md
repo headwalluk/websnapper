@@ -61,7 +61,7 @@ Examples:
 
 | Header | Meaning |
 |---|---|
-| `X-Websnapper-Final-Url` | the URL after redirects |
+| `X-Websnapper-Final-Url` | the URL of the page in the picture, after redirects and any navigation the page made itself |
 | `X-Websnapper-Upstream-Status` | the status the target answered with |
 | `X-Websnapper-Render-Ms` | time spent waiting for a slot and rendering |
 

@@ -11,6 +11,8 @@ const CHROMIUM_ARGS = [
   '--hide-scrollbars',
   '--mute-audio',
 ];
+/** Puppeteer's default arguments to leave out: this one lets pages open popups, which escape request interception. */
+const DROPPED_DEFAULT_ARGS = ['--disable-popup-blocking'];
 const RELAUNCH_FIRST_DELAY_MS = 1000;
 const RELAUNCH_MAX_DELAY_MS = 60_000;
 /** A browser that stayed up this long before disconnecting resets the relaunch backoff. */
@@ -37,6 +39,7 @@ export function chromiumLaunchOptions(settings: Config['browser'], handleSignals
     headless: true,
     acceptInsecureCerts: settings.ignoreTlsErrors,
     args: CHROMIUM_ARGS,
+    ignoreDefaultArgs: DROPPED_DEFAULT_ARGS,
     handleSIGINT: handleSignals,
     handleSIGTERM: handleSignals,
     handleSIGHUP: handleSignals,
@@ -98,6 +101,10 @@ export class BrowserHost {
       throw new Error('The browser host has been closed.');
     }
     const browser = await this.launcher(this.settings);
+    if (this.closed) {
+      await browser.close();
+      throw new Error('The browser host was closed while Chromium was starting.');
+    }
     const generation: BrowserGeneration = { browser, used: 0, inFlight: 0, retiring: false, startedAt: Date.now() };
     browser.on('disconnected', () => {
       this.onDisconnected(generation);
@@ -182,12 +189,19 @@ export class BrowserHost {
     }
   }
 
-  /** Closes the browser and refuses further work. */
+  /** Closes the browser, waiting out a launch already under way, and refuses further work. */
   async close(): Promise<void> {
     this.closed = true;
     if (this.relaunchTimer !== null) {
       clearTimeout(this.relaunchTimer);
       this.relaunchTimer = null;
+    }
+    if (this.launching !== null) {
+      try {
+        await this.launching;
+      } catch (error) {
+        this.logger.debug('A Chromium launch was abandoned by shutdown.', { error });
+      }
     }
     const current = this.current;
     this.current = null;

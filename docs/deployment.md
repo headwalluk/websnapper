@@ -91,7 +91,9 @@ ProxyTimeout 60
 - Use `block-list` with `config/private-networks.txt` (and `config/https-only.txt` if nothing
   internal is served over HTTPS), or an `allow-list`, so the service can't be
   used to look inside your network. Rules match URLs, not resolved addresses: a public host name
-  pointing at a private address gets through
+  pointing at a private address gets through, and so do WebSocket and WebRTC connections
+- For real isolation, block the internal network with a firewall for the user websnapper runs as.
+  Share preview refuses private addresses by itself, but snapshots don't
 - Keep `WEBSNAPPER_HOST='127.0.0.1'` and let the proxy terminate TLS
 
 ## Upgrading

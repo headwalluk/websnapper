@@ -22,13 +22,36 @@ const SCHEME_PAGE = '<style>body{margin:0;background:#fff}@media (prefers-color-
 const PNG_SIGNATURE_BYTES = 8;
 const PNG_CHUNK_OVERHEAD_BYTES = 12;
 
+/** Tries every way a page can make a request outside its own document. */
+const ESCAPE_PAGE = `<a id="link" target="_blank" href="/blocked/link">x</a><form id="form" target="_blank" action="/blocked/form"></form>
+<script>
+  window.open('/blocked/open');
+  document.getElementById('link').click();
+  document.getElementById('form').submit();
+  new Worker('/worker.js');
+  try { new SharedWorker('/worker.js'); } catch {}
+  try { navigator.serviceWorker.register('/worker.js'); } catch {}
+</script>`;
+/** Paths under /blocked/ that a page managed to request. */
+const blockedHits: string[] = [];
+
 /** A local site: a page, a tall page, a 404, a redirect to a blocked path, and a page that never finishes. */
 function startSite(): Server {
   return createServer((request, response) => {
+    if (request.url?.startsWith('/blocked/') === true) {
+      blockedHits.push(request.url);
+    }
     if (request.url === '/') {
       response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>ok</h1><img src="/blocked/pixel.png">');
     } else if (request.url === '/scheme') {
       response.writeHead(200, { 'Content-Type': 'text/html' }).end(SCHEME_PAGE);
+    } else if (request.url === '/escape') {
+      response.writeHead(200, { 'Content-Type': 'text/html' }).end(ESCAPE_PAGE);
+    } else if (request.url === '/worker.js') {
+      response.writeHead(200, { 'Content-Type': 'text/javascript' }).end("fetch('/blocked/worker');");
+    } else if (request.url === '/moves-to-missing' || request.url === '/moves-to-tall' || request.url === '/moves-to-blocked') {
+      const target = request.url.replace('/moves-to-', request.url.endsWith('blocked') ? '/blocked/' : '/');
+      response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<script>setTimeout(() => { location.href = '${target}'; }, 100);</script>`);
     } else if (request.url === '/tall') {
       response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<div style="height:${TALL_PAGE_PX}px">tall</div>`);
     } else if (request.url === '/redirect') {
@@ -122,6 +145,21 @@ describe('rendering with a real Chromium', { skip: hasChromium ? false : `no Chr
 
   test('a redirect into a blocked URL fails as url_blocked', async () => {
     await assert.rejects(capture('/redirect'), (error: unknown) => error instanceof ServiceError && error.code === 'url_blocked');
+  });
+
+  test('popups and workers cannot request a blocked URL', async () => {
+    blockedHits.length = 0;
+    await capture('/escape', '&delay_ms=1000');
+    assert.deepEqual(blockedHits, []);
+  });
+
+  test('a page that navigates during the delay is reported as the document in the picture', async () => {
+    const moved = await capture('/moves-to-tall', '&delay_ms=1000');
+    assert.equal(moved.finalUrl, `${siteUrl}/tall`);
+    await assert.rejects(capture('/moves-to-missing', '&delay_ms=1000'), (error: unknown) => (
+      error instanceof ServiceError && error.code === 'upstream_error' && error.details.upstreamStatus === 404
+    ));
+    await assert.rejects(capture('/moves-to-blocked', '&delay_ms=1000'), (error: unknown) => error instanceof ServiceError && error.code === 'url_blocked');
   });
 
   test('a blocked target is refused before Chromium is involved', async () => {

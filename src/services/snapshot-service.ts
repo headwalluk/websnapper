@@ -1,6 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { BrowserContext, HTTPRequest, HTTPResponse, Page } from 'puppeteer-core';
+import type { BrowserContext, Frame, HTTPRequest, HTTPResponse, Page } from 'puppeteer-core';
 import type { BrowserHost } from '../browser/browser-host.js';
 import type { SnapshotPool } from '../browser/snapshot-pool.js';
 import type { Config, ImageFormat } from '../config.js';
@@ -14,6 +14,9 @@ export const CONTENT_TYPES: Record<ImageFormat, string> = { png: 'image/png', jp
 const FIRST_ERROR_STATUS = 400;
 const PUPPETEER_WAIT_EVENTS = { load: 'load', networkidle: 'networkidle2' } as const;
 const NET_ERROR_PATTERN = /net::ERR_[A-Z_]+/;
+const FIRST_REDIRECT_STATUS = 300;
+/** Captures tried when the page keeps navigating while its picture is taken. */
+const MAX_CAPTURE_ATTEMPTS = 3;
 
 export interface SnapshotResult {
   image: Uint8Array;
@@ -33,6 +36,20 @@ export interface Snapshotter {
 interface BlockedNavigation {
   url: string;
   reason: string;
+}
+
+/** The response behind the document the main frame is showing; null until the first one is shown. */
+interface ShownDocument {
+  response: HTTPResponse | null;
+}
+
+/** Removes the worker types whose requests never reach page interception. Runs in every frame before its scripts. */
+function removeUncheckedWorkers(): void {
+  Reflect.deleteProperty(globalThis, 'SharedWorker');
+  Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
+  if ('ServiceWorkerContainer' in globalThis) {
+    Reflect.deleteProperty(ServiceWorkerContainer.prototype, 'register');
+  }
 }
 
 /** Renders snapshots through the pool and browser host, enforcing the URL policy on every request. */
@@ -75,6 +92,9 @@ export class SnapshotService implements Snapshotter {
     if (this.policy.mode === 'open') {
       return;
     }
+    if (this.policy.checksSubresources()) {
+      await page.evaluateOnNewDocument(removeUncheckedWorkers);
+    }
     await page.setRequestInterception(true);
     page.on('request', (intercepted: HTTPRequest) => {
       if (intercepted.isInterceptResolutionHandled()) {
@@ -108,6 +128,30 @@ export class SnapshotService implements Snapshotter {
     } catch (error) {
       throw this.navigationError(error, blocked);
     }
+    return this.checkedDocument(response, blocked);
+  }
+
+  /** Records which response the main frame is showing, through navigations the page makes itself. */
+  private trackDocument(page: Page): ShownDocument {
+    const shown: ShownDocument = { response: null };
+    let pending: HTTPResponse | null = null;
+    page.on('response', (response: HTTPResponse) => {
+      const isRedirect = response.status() >= FIRST_REDIRECT_STATUS && response.status() < FIRST_ERROR_STATUS;
+      if (response.request().isNavigationRequest() && response.frame() === page.mainFrame() && !isRedirect) {
+        pending = response;
+      }
+    });
+    page.on('framenavigated', (frame: Frame) => {
+      if (frame === page.mainFrame() && pending !== null) {
+        shown.response = pending;
+        pending = null;
+      }
+    });
+    return shown;
+  }
+
+  /** Throws unless the document was allowed by the policy and answered with a success. */
+  private checkedDocument(response: HTTPResponse | null, blocked: BlockedNavigation[]): HTTPResponse {
     const firstBlocked = blocked[0];
     if (firstBlocked !== undefined) {
       throw new ServiceError('url_blocked', `Redirected to a blocked URL. ${firstBlocked.reason}`);
@@ -161,6 +205,22 @@ export class SnapshotService implements Snapshotter {
     return image;
   }
 
+  /** Takes the picture, again if the page navigated meanwhile, and returns it with the response it shows. */
+  private async captureDocument(page: Page, request: SnapshotRequest, first: HTTPResponse, shown: ShownDocument): Promise<{ image: Uint8Array; response: HTTPResponse }> {
+    let captured: { image: Uint8Array; response: HTTPResponse } | null = null;
+    for (let attempt = 1; attempt <= MAX_CAPTURE_ATTEMPTS && captured === null; attempt += 1) {
+      const response = shown.response ?? first;
+      const image = await this.screenshot(page, request);
+      if ((shown.response ?? first) === response) {
+        captured = { image, response };
+      }
+    }
+    if (captured === null) {
+      throw new ServiceError('upstream_error', 'The page kept navigating while its snapshot was taken.');
+    }
+    return captured;
+  }
+
   /** Renders one snapshot inside an isolated context. */
   private async render(context: BrowserContext, request: SnapshotRequest, signal?: AbortSignal): Promise<Omit<SnapshotResult, 'renderMs'>> {
     const onAbort = (): void => {
@@ -188,11 +248,13 @@ export class SnapshotService implements Snapshotter {
         await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: request.colorScheme }]);
       }
       await this.enforcePolicy(page, blocked);
-      const response = await this.navigate(page, request, blocked);
+      const shown = this.trackDocument(page);
+      const first = await this.navigate(page, request, blocked);
       if (request.delayMs > 0) {
         await sleep(request.delayMs, undefined, { signal });
       }
-      const image = await this.screenshot(page, request);
+      const { image, response } = await this.captureDocument(page, request, first, shown);
+      this.checkedDocument(response, blocked);
       return { image, contentType: CONTENT_TYPES[request.format], finalUrl: response.url(), upstreamStatus: response.status() };
     } finally {
       signal?.removeEventListener('abort', onAbort);

@@ -18,6 +18,24 @@ All notable changes to this project are documented here. The format is based on
 - Settings `WEBSNAPPER_SHARE_BLOCK_PRIVATE_ADDRESSES` (default `true`),
   `WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS` and `WEBSNAPPER_SHARE_TIMEOUT_MS`
 
+### Changed
+
+- A `WEBSNAPPER_ENV_FILE` that doesn't exist is now a configuration error. Before, websnapper
+  started with the default settings, including the open URL policy
+- A page that navigates by itself during `delay_ms` is reported as the page in the picture: its
+  URL and status are returned, and a 4xx/5xx or blocked page is an error rather than an image
+
+### Fixed
+
+- Shutting down while Chromium was relaunching could leave the new Chromium running
+
+### Security
+
+- With a URL policy set, a page could still request a refused URL through a popup, a service
+  worker or a shared worker. Popups are now blocked, and scope `all` also removes both worker
+  types. WebSocket and WebRTC connections are still not checked; see
+  [configuration](docs/configuration.md#url-policy)
+
 ## [1.0.2] - 2026-12-02
 
 ### Added

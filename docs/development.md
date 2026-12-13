@@ -41,9 +41,11 @@ src/cli/                 bin/websnapper: command registry and commands
 6. A pool slot is awaited (bounded queue)
 7. A fresh `BrowserContext` (isolated cookies, cache and storage) and page; with a non-open
    policy, request interception applies the policy to redirects, frames and (scope `all`)
-   subresources
+   subresources. Popups are blocked by Chromium, and scope `all` removes the service and shared
+   worker APIs, since neither passes through interception
 8. `page.goto`; failures and 4xx/5xx responses become errors, never images
-9. Screenshot, context closed, slot released
+9. Screenshot, retaken if the page navigated meanwhile. The final URL and status are those of the
+   document in the picture; then the context is closed and the slot released
 
 Failures with 400/401/403/404/405/429 add a strike against the client address. Enough strikes
 in the window writes a ban to the database.

@@ -170,8 +170,9 @@ export function readEnvFile(envFilePath: string): Record<string, string> {
 }
 
 /** Validates and normalises settings into a Config. Relative paths resolve against baseDirectory. */
-export function loadConfig(variables: Record<string, string | undefined>, baseDirectory: string): Config {
+export function loadConfig(variables: Record<string, string | undefined>, baseDirectory: string, earlierProblems: readonly string[] = []): Config {
   const reader = new VariableReader(variables);
+  reader.problems.push(...earlierProblems);
 
   for (const name of Object.keys(variables)) {
     if (name.startsWith(VARIABLE_PREFIX) && !KNOWN_VARIABLES.has(name)) {
@@ -249,5 +250,8 @@ export function resolveEnvFilePath(defaultPath: string): string {
 /** Reads the .env file and the process environment (which wins) and loads the Config. */
 export function loadConfigFromEnvironment(defaultEnvFilePath: string, baseDirectory: string): Config {
   const envFilePath = resolveEnvFilePath(defaultEnvFilePath);
-  return loadConfig({ ...readEnvFile(envFilePath), ...process.env }, baseDirectory);
+  // Only the default .env is optional: a chosen file that is missing must not fall back to the defaults.
+  const isMissing = envFilePath !== defaultEnvFilePath && !existsSync(envFilePath);
+  const problems = isMissing ? [`${ENV_FILE_VARIABLE} points at ${envFilePath}, which does not exist.`] : [];
+  return loadConfig({ ...readEnvFile(envFilePath), ...process.env }, baseDirectory, problems);
 }

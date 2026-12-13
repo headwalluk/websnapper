@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url';
 
 const PROJECT_ROOT = fileURLToPath(new URL('../', import.meta.url));
 const WORK_DIRECTORY = mkdtempSync(join(tmpdir(), 'websnapper-cli-'));
+const EMPTY_ENV_FILE = join(WORK_DIRECTORY, 'empty.env');
+writeFileSync(EMPTY_ENV_FILE, '');
 const BASE_ENVIRONMENT = {
   // eslint-disable-next-line no-restricted-properties -- the child CLI needs PATH and nothing else from this environment
   PATH: process.env.PATH ?? '',
-  WEBSNAPPER_ENV_FILE: join(WORK_DIRECTORY, 'absent.env'),
+  WEBSNAPPER_ENV_FILE: EMPTY_ENV_FILE,
   WEBSNAPPER_DATABASE_PATH: join(WORK_DIRECTORY, 'cli.sqlite'),
 };
 
@@ -39,6 +41,13 @@ test('version prints the package version', () => {
 
 test('an unknown command exits with the usage code', () => {
   assert.equal(runCli(['frobnicate']).status, 2);
+});
+
+test('a WEBSNAPPER_ENV_FILE that does not exist is a configuration error, listed with the others', () => {
+  const result = runCli(['config'], { WEBSNAPPER_ENV_FILE: join(WORK_DIRECTORY, 'absent.env'), WEBSNAPPER_PORT: 'nope' });
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /absent\.env, which does not exist/);
+  assert.match(result.stderr, /WEBSNAPPER_PORT/);
 });
 
 test('invalid configuration lists every problem and exits 3', () => {
