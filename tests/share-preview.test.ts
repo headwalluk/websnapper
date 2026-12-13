@@ -179,7 +179,9 @@ test('format support differs per platform: WebP, SVG and animated GIF', async ()
   const webp = await check(new FakeWeb()
     .on('https://example.com/', page(goodHead('https://example.com/card.webp')))
     .on('https://example.com/card.webp', { headers: { 'Content-Type': 'image/webp' }, body: imageBytes.webpLossy(1200, 630) }), 'url=https://example.com/');
-  assertLevel(webp, 'image-format', 'warning', 'facebook');
+  assertLevel(webp, 'image-format', 'warning', 'linkedin');
+  assertLevel(webp, 'image-format', 'pass', 'facebook');
+  assertLevel(webp, 'image-format', 'pass', 'whatsapp');
   assertLevel(webp, 'image-format', 'pass', 'x');
 
   const svg = await check(new FakeWeb()
@@ -202,7 +204,8 @@ test('size rules: too small, square, very large, too wide', async () => {
 
   const tiny = await sized(150, 150);
   assertLevel(tiny, 'image-minimum', 'error', 'facebook');
-  assertLevel(tiny, 'image-minimum', 'error', 'whatsapp');
+  assert.equal(tiny.platforms.whatsapp.card, 'small');
+  assertLevel(tiny, 'image-recommended', 'warning', 'whatsapp');
   assertLevel(tiny, 'image-minimum', 'error', 'instagram');
   assert.equal(tiny.platforms.linkedin.card, 'small');
 
@@ -216,8 +219,27 @@ test('size rules: too small, square, very large, too wide', async () => {
   assertLevel(square, 'image-declared-size', 'warning');
 
   const banner = await sized(2500, 500);
-  assert.equal(banner.platforms.whatsapp.card, 'none');
+  assert.deepEqual(banner.platforms.whatsapp.crop, { ratio: 4, axis: 'width', percent: 20 });
   assert.equal(banner.platforms.facebook.crop?.axis, 'width');
+});
+
+test('WhatsApp keeps the image\'s own shape from 1:1 to 4:1, and shows a thumbnail below 300 px', async () => {
+  const whatsapp = async (width: number, height: number): Promise<ShareReport['platforms']['whatsapp']> => {
+    const report = await check(new FakeWeb()
+      .on('https://example.com/', page(goodHead()))
+      .on('https://cdn.example.com/card.png', { headers: PNG, body: imageBytes.png(width, height) }), 'url=https://example.com/');
+    return report.platforms.whatsapp;
+  };
+  const wide = await whatsapp(1200, 630);
+  assert.equal(wide.card, 'large');
+  assert.equal(wide.crop?.percent, 0);
+  assert.equal((await whatsapp(1080, 1080)).crop?.percent, 0);
+  assert.deepEqual((await whatsapp(630, 1200)).crop, { ratio: 1, axis: 'height', percent: 47.5 });
+  assert.equal((await whatsapp(300, 200)).card, 'large');
+  const narrow = await whatsapp(299, 200);
+  assert.equal(narrow.card, 'small');
+  assert.equal(narrow.crop?.ratio, 1);
+  assert.match(narrow.reason ?? '', /Below 300 px wide/);
 });
 
 test('X needs summary_large_image for the large card', async () => {
@@ -241,6 +263,9 @@ test('file size: over the read cap, over WhatsApp\'s limit, and near it', async 
   const big = await withBytes(700 * KIB);
   assertLevel(big, 'image-file-size', 'error', 'whatsapp');
   assertLevel(big, 'image-file-size', 'pass', 'facebook');
+  assert.equal(big.platforms.whatsapp.card, 'none');
+  assertLevel(big, 'image-minimum', 'pass', 'whatsapp');
+  assert.equal(big.platforms.facebook.card, 'large');
   assertLevel(await withBytes(400 * KIB), 'image-file-size', 'warning', 'whatsapp');
 });
 

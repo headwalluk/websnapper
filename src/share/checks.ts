@@ -1,6 +1,6 @@
 import { IMAGE_MIME_TYPES, type ImageProbe } from './image-probe.js';
 import { DESCRIPTION_FIELD, firstValue, resolveField, valuesOf, type PageMetadata } from './metadata.js';
-import { PLATFORM_IDS, PLATFORM_SPECS, type FormatSupport, type PlatformId, type PlatformSpec, type Size } from './platform-specs.js';
+import { PLATFORM_IDS, PLATFORM_SPECS, type FormatSupport, type PlatformId, type PlatformSpec, type RatioRange, type Size } from './platform-specs.js';
 
 export const CHECK_LEVELS = ['error', 'warning', 'info', 'pass'] as const;
 export type CheckLevel = (typeof CHECK_LEVELS)[number];
@@ -128,6 +128,21 @@ function sizeText(bytes: number): string {
   return bytes >= KIB * KIB ? `${(bytes / KIB / KIB).toFixed(1)} MB` : `${Math.round(bytes / KIB)} KB`;
 }
 
+/** Names a minimum size for messages; a height of 1 means only the width matters. */
+function sizeName(size: Size): string {
+  return size.height === 1 ? `${size.width} px wide` : `${size.width}x${size.height}`;
+}
+
+/** The shape a card gives an image: its own when the range allows it, otherwise the nearer end. */
+function shapeWithin(range: RatioRange, width: number, height: number): number {
+  return Math.min(range.max, Math.max(range.min, width / height));
+}
+
+/** Whether the image is over the platform's file-size limit, or over the fetch cap. */
+function isTooHeavy(spec: PlatformSpec, image: ImageInspection): boolean {
+  return !image.complete || (image.bytes ?? 0) > spec.maxBytes;
+}
+
 /** How much of the image a card of the given ratio crops away, and from which edge. */
 export function cropFor(width: number, height: number, ratio: number): PlatformView['crop'] {
   const imageRatio = width / height;
@@ -145,13 +160,20 @@ export function platformView(spec: PlatformSpec, inspection: Inspection): Platfo
   const needsTag = rule.requiresTag !== null && firstValue(metadata, rule.requiresTag.key)?.toLowerCase() !== rule.requiresTag.value;
   const layout: 'large' | 'small' = needsTag ? 'small' : 'large';
   let minimum = needsTag && rule.requiresTag !== null ? rule.requiresTag.otherwise.minimum : rule.minimum;
-  let ratio = needsTag && rule.requiresTag !== null ? rule.requiresTag.otherwise.ratio : rule.ratio;
   const formatSupport = probe?.format === null || probe === null ? null
     : spec.formats[probe.format] ?? (BASELINE_FORMATS.has(probe.format) ? 'supported' : 'undocumented');
   let card: CardKind = layout;
   let reason: string | null = null;
   const width = probe?.width ?? null;
   const height = probe?.height ?? null;
+  let ratio: number | null = null;
+  if (needsTag && rule.requiresTag !== null) {
+    ratio = rule.requiresTag.otherwise.ratio;
+  } else if (width !== null && height !== null) {
+    ratio = shapeWithin(rule.ratio, width, height);
+  } else {
+    // The shape depends on an image size nobody knows.
+  }
   if (resolvedImage === null) {
     card = 'none';
     reason = `No ${spec.imageFrom.join(' or ')}.`;
@@ -163,25 +185,25 @@ export function platformView(spec: PlatformSpec, inspection: Inspection): Platfo
   } else if (formatSupport === 'unsupported') {
     card = 'none';
     reason = `${spec.label} does not support ${probe.format.toUpperCase()}.`;
+  } else if (isTooHeavy(spec, image)) {
+    card = 'none';
+    reason = `The image file is over ${spec.label}'s ${sizeText(spec.maxBytes)} limit.`;
   } else if (width === null || height === null) {
     reason = 'The image size is unknown; the card assumes it is large enough.';
   } else if (width < minimum.width || height < minimum.height) {
     card = 'none';
-    reason = `${width}x${height} is below ${spec.label}'s minimum of ${minimum.width}x${minimum.height}.`;
-  } else if (spec.maxAspectRatio !== null && width / height > spec.maxAspectRatio) {
-    card = 'none';
-    reason = `Wider than ${spec.maxAspectRatio}:1, which ${spec.label} drops.`;
+    reason = `${width}x${height} is below ${spec.label}'s minimum of ${sizeName(minimum)}.`;
   } else if (layout === 'large' && rule.large !== null && (width < rule.large.width || height < rule.large.height)) {
     card = 'small';
     ratio = rule.smallRatio ?? ratio;
     minimum = rule.minimum;
-    reason = `Below ${rule.large.width}x${rule.large.height}, so ${spec.label} shows a small image.`;
+    reason = `Below ${sizeName(rule.large)}, so ${spec.label} shows a small image.`;
   } else if (needsTag && rule.requiresTag !== null) {
     reason = `Without ${rule.requiresTag.key}=${rule.requiresTag.value}, ${spec.label} shows the small card.`;
   } else {
     // Large enough for the layout chosen.
   }
-  const crop = card !== 'none' && width !== null && height !== null ? cropFor(width, height, ratio) : null;
+  const crop = card !== 'none' && width !== null && height !== null && ratio !== null ? cropFor(width, height, ratio) : null;
   return {
     title: resolveField(metadata, spec.titleFrom),
     description: resolveField(metadata, spec.descriptionFrom),
@@ -391,7 +413,7 @@ function probedImageChecks(list: CheckList, inspection: Inspection, image: Image
   list.perPlatform('image-format', `${format.toUpperCase()} is accepted.`, (spec) => formatFinding(spec, viewOf(spec), probe));
   list.perPlatform('image-minimum', 'Large enough to show.', (spec) => {
     const view = viewOf(spec);
-    return view !== undefined && view.card === 'none' && view.formatSupport !== 'unsupported' && view.reason !== null
+    return view !== undefined && view.card === 'none' && view.formatSupport !== 'unsupported' && !isTooHeavy(spec, image) && view.reason !== null
       ? { level: 'error', message: view.reason }
       : null;
   });
@@ -436,6 +458,9 @@ function recommendedFinding(spec: PlatformSpec, view: PlatformView | undefined, 
   const problems: string[] = [];
   if (view.card === 'large' && (probe.width < spec.recommended.width || probe.height < spec.recommended.height)) {
     problems.push(`smaller than the recommended ${spec.recommended.width}x${spec.recommended.height}`);
+  }
+  if (view.card === 'small' && spec.card.large !== null) {
+    problems.push(`below ${sizeName(spec.card.large)}, so it shows as a small thumbnail`);
   }
   if (view.crop !== null && view.crop.percent > CROP_TOLERANCE_PERCENT) {
     problems.push(`${view.crop.percent}% of the ${view.crop.axis} is cropped`);

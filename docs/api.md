@@ -135,7 +135,7 @@ problems are in `checks`. An image that can't be fetched or used is a finding, n
   },
   "summary": { "errors": 0, "warnings": 1, "infos": 0, "passes": 24 },
   "egress": "Fetched from the websnapper host. …",
-  "specs_verified_on": "2026-12-10"
+  "specs_verified_on": "2026-12-13"
 }
 ```
 
@@ -145,6 +145,7 @@ problems are in `checks`. An image that can't be fetched or used is a finding, n
   is set. Its `format` is judged from the bytes, not the extension or `Content-Type`
 - `platforms.<id>.card` is `large`, `small` or `none`, with `reason` saying why when it isn't the
   plain large card. `crop` is how much of the image that card's ratio cuts off, and from which edge.
+  WhatsApp keeps the image's own shape from 1:1 to 4:1 and crops only outside that
   `*_from` names the tag each value came from (`<title>` and `description` are the HTML fallbacks)
 - `platforms` holds `facebook`, `whatsapp`, `linkedin`, `instagram` and `x`. Each figure behind
   them is in `src/share/platform-specs.ts` with its source; `specs_verified_on` dates the set.
@@ -187,7 +188,7 @@ that pass share one. A check that doesn't apply (no image, a non-HTML page) is l
 | `image-format` | image | A platform rejects the format (error), doesn't document it (warning), or shows only the first frame of an animation (info). Per platform |
 | `image-minimum` | image | Below a platform's minimum, or too wide for it, so no image is shown (error, per platform) |
 | `image-maximum` | image | Over a platform's largest accepted size (warning, per platform) |
-| `image-recommended` | image | Below the recommended size, or more than 5% cropped by the card's ratio (warning, per platform) |
+| `image-recommended` | image | Below the recommended size, only a small thumbnail, or more than 5% cropped by the card's ratio (warning, per platform) |
 | `image-file-size` | image | Over a platform's file-size limit (error) or over the size previews are reported to fail at (warning). Over 10 MB is an error for all |
 | `image-declared-size` | image | `og:image:width`/`height` don't match the image (warning) |
 | `image-mixed-content` | image | A plain-HTTP image on an HTTPS page (warning) |

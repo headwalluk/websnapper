@@ -20,6 +20,8 @@ const HTML_CONTENT_TYPE_PATTERN = /^\s*(text\/html|application\/xhtml\+xml)\b/i;
 const CHARSET_PATTERN = /charset\s*=\s*["']?([\w.:-]+)/i;
 const META_CHARSET_SNIFF_BYTES = 1024;
 const FIRST_ERROR_STATUS = 400;
+/** Crop ratios are reported to two decimal places. */
+const RATIO_PRECISION = 100;
 const REFUSAL_STATUSES = new Set([401, 403, 429]);
 const EGRESS_NOTE = 'Fetched from the websnapper host. A site that treats its address specially (trusted, rate-limited or banned) '
   + 'answers it differently from the real crawlers.';
@@ -223,7 +225,7 @@ export class SharePreviewService implements ShareChecker {
     const platforms = Object.fromEntries(PLATFORM_IDS.map((platform) => {
       const spec = PLATFORM_SPECS[platform];
       const view = platformView(spec, inspection);
-      const crop = view.crop === null || view.ratio === null ? null : { ratio: view.ratio, ...view.crop };
+      const crop = view.crop === null || view.ratio === null ? null : { ratio: Math.round(view.ratio * RATIO_PRECISION) / RATIO_PRECISION, ...view.crop };
       const platformReport: PlatformReport = {
         label: spec.label,
         title: view.title?.value ?? null,

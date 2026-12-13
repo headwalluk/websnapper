@@ -2,9 +2,9 @@ import type { ImageKind } from './image-probe.js';
 
 /**
  * Platform figures for share preview. Every figure names its source; "secondary" means no
- * official source was found. Verify against the source and a real share before relying on one.
+ * official source was found, "observed" that it was measured from a real share. Verify against the source and a real share before relying on one.
  */
-export const SPECS_VERIFIED_ON = '2026-12-10';
+export const SPECS_VERIFIED_ON = '2026-12-13';
 
 export const PLATFORM_IDS = ['facebook', 'whatsapp', 'linkedin', 'instagram', 'x'] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
@@ -18,8 +18,15 @@ export interface Size {
 }
 
 export interface Source {
+  /** A URL, or for an observed figure where and when it was seen. */
   url: string;
-  kind: 'official' | 'secondary';
+  kind: 'official' | 'secondary' | 'observed';
+}
+
+/** The width:height shapes a card shows uncropped; an image outside them is cropped to the nearer end. */
+export interface RatioRange {
+  min: number;
+  max: number;
 }
 
 export interface CardRule {
@@ -27,8 +34,8 @@ export interface CardRule {
   minimum: Size;
   /** At or above this (and above the minimum), the large layout; between the two, a small one. Null: always large. */
   large: Size | null;
-  /** Width:height the large image is cropped to. */
-  ratio: number;
+  /** Shapes the large image may have; min equals max where the platform uses one fixed shape. */
+  ratio: RatioRange;
   /** Width:height the small image is cropped to, when a small layout exists. */
   smallRatio: number | null;
   /** A tag the large layout needs; without it, the small layout with its own minimum. */
@@ -51,8 +58,6 @@ export interface PlatformSpec {
   maxBytes: number;
   /** Bytes above which previews are reported to fail in practice, below the documented cap. */
   practicalMaxBytes: number | null;
-  /** Largest width:height before the platform drops the image. */
-  maxAspectRatio: number | null;
   /** Bytes of HTML the crawler reads; tags beyond this are not seen. */
   htmlReadBytes: number | null;
   recommended: Size;
@@ -64,7 +69,7 @@ export interface PlatformSpec {
 
 const KIB = 1024;
 const MIB = KIB * KIB;
-const LANDSCAPE_RATIO = 1.91;
+const LANDSCAPE: RatioRange = { min: 1.91, max: 1.91 };
 const OG_TITLE = ['og:title', '<title>'];
 const OG_DESCRIPTION = ['og:description', 'description'];
 const OG_IMAGE = ['og:image'];
@@ -78,6 +83,8 @@ const X_MARKUP: Source = { url: 'https://developer.x.com/en/docs/x-for-websites/
 const LINKEDIN_IMAGES: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a566445', kind: 'official' };
 const LINKEDIN_SHARING: Source = { url: 'https://www.linkedin.com/help/linkedin/answer/a521928', kind: 'official' };
 const WHATSAPP_PREVIEWS: Source = { url: 'https://developers.facebook.com/docs/whatsapp/link-previews', kind: 'official' };
+const WHATSAPP_OBSERVED: Source = { url: 'WhatsApp Web, 2026-12-13, with tools/share-test-kit', kind: 'observed' };
+const FACEBOOK_OBSERVED: Source = { url: 'Facebook post on desktop web, 2026-12-13', kind: 'observed' };
 const INSTAGRAM_GUIDE: Source = { url: 'https://link.boo/guides/instagram-link-preview-not-showing', kind: 'secondary' };
 
 /** Instagram shows link cards only in DMs, from Meta's shared crawler and cache; Meta documents no layout. */
@@ -89,11 +96,10 @@ const INSTAGRAM_SPEC: PlatformSpec = {
   imageFrom: OG_IMAGE,
   titleMaxChars: null,
   descriptionMaxChars: null,
-  card: { minimum: { width: 200, height: 200 }, large: null, ratio: LANDSCAPE_RATIO, smallRatio: null, requiresTag: null },
+  card: { minimum: { width: 200, height: 200 }, large: null, ratio: LANDSCAPE, smallRatio: null, requiresTag: null },
   maximum: null,
   maxBytes: 8 * MIB,
   practicalMaxBytes: null,
-  maxAspectRatio: null,
   htmlReadBytes: MIB,
   recommended: { width: 1200, height: 630 },
   formats: { jpeg: 'supported', png: 'supported', gif: 'first-frame' },
@@ -117,21 +123,21 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     imageFrom: OG_IMAGE,
     titleMaxChars: null,
     descriptionMaxChars: null,
-    card: { minimum: { width: 200, height: 200 }, large: { width: 600, height: 315 }, ratio: LANDSCAPE_RATIO, smallRatio: 1, requiresTag: null },
+    card: { minimum: { width: 200, height: 200 }, large: { width: 600, height: 315 }, ratio: LANDSCAPE, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 8 * MIB,
     practicalMaxBytes: null,
-    maxAspectRatio: null,
     htmlReadBytes: MIB,
     recommended: { width: 1200, height: 630 },
-    formats: { jpeg: 'supported', png: 'supported', gif: 'first-frame' },
+    formats: { jpeg: 'supported', png: 'supported', webp: 'supported', gif: 'first-frame' },
     notes: [
       'Without og:image:width and og:image:height, the first share may show no image until the crawl finishes.',
       'Shares are cached; refresh with the Sharing Debugger after a fix.',
+      'Posts show the domain and title but not the description; the Sharing Debugger does show it.',
     ],
     sources: {
       minimum: FACEBOOK_IMAGES, large: FACEBOOK_IMAGES, recommended: FACEBOOK_IMAGES, maxBytes: FACEBOOK_IMAGES,
-      formats: FACEBOOK_WEBMASTERS, htmlReadBytes: FACEBOOK_CRAWLER, userAgent: FACEBOOK_CRAWLER,
+      formats: FACEBOOK_WEBMASTERS, webp: FACEBOOK_OBSERVED, ratio: FACEBOOK_OBSERVED, htmlReadBytes: FACEBOOK_CRAWLER, userAgent: FACEBOOK_CRAWLER,
     },
   },
   x: {
@@ -143,13 +149,12 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     titleMaxChars: 70,
     descriptionMaxChars: 200,
     card: {
-      minimum: { width: 300, height: 157 }, large: null, ratio: 2, smallRatio: 1,
+      minimum: { width: 300, height: 157 }, large: null, ratio: { min: 2, max: 2 }, smallRatio: 1,
       requiresTag: { key: 'twitter:card', value: 'summary_large_image', otherwise: { minimum: { width: 144, height: 144 }, ratio: 1 } },
     },
     maximum: { width: 4096, height: 4096 },
     maxBytes: 5 * MIB,
     practicalMaxBytes: null,
-    maxAspectRatio: null,
     htmlReadBytes: null,
     recommended: { width: 1200, height: 600 },
     formats: { jpeg: 'supported', png: 'supported', webp: 'supported', gif: 'first-frame', svg: 'unsupported' },
@@ -172,11 +177,10 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     imageFrom: OG_IMAGE,
     titleMaxChars: null,
     descriptionMaxChars: null,
-    card: { minimum: { width: 1, height: 1 }, large: { width: 201, height: 1 }, ratio: LANDSCAPE_RATIO, smallRatio: 1, requiresTag: null },
+    card: { minimum: { width: 1, height: 1 }, large: { width: 201, height: 1 }, ratio: LANDSCAPE, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 5 * MIB,
     practicalMaxBytes: null,
-    maxAspectRatio: null,
     htmlReadBytes: null,
     recommended: { width: 1200, height: 627 },
     formats: { jpeg: 'supported', png: 'supported', gif: 'supported' },
@@ -199,20 +203,20 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     imageFrom: OG_IMAGE,
     titleMaxChars: null,
     descriptionMaxChars: 80,
-    card: { minimum: { width: 300, height: 1 }, large: null, ratio: LANDSCAPE_RATIO, smallRatio: null, requiresTag: null },
+    card: { minimum: { width: 1, height: 1 }, large: { width: 300, height: 1 }, ratio: { min: 1, max: 4 }, smallRatio: 1, requiresTag: null },
     maximum: null,
     maxBytes: 600 * KIB,
     practicalMaxBytes: 300 * KIB,
-    maxAspectRatio: 4,
     htmlReadBytes: 300 * KIB,
     recommended: { width: 1200, height: 630 },
-    formats: {},
+    formats: { webp: 'supported' },
     notes: [
       'The <head> must be within the first 300 KB of the HTML.',
-      'Previews are reported to fail above about 300 KB, below the documented 600 KB.',
+      'Previews are reported to fail above about 300 KB, below the documented 600 KB. WhatsApp Web showed a 360 KB image.',
+      'The image keeps its own shape from 1:1 to 4:1. Below 300 px wide it is a small square thumbnail.',
     ],
     sources: {
-      minimum: WHATSAPP_PREVIEWS, maxBytes: WHATSAPP_PREVIEWS, maxAspectRatio: WHATSAPP_PREVIEWS,
+      large: WHATSAPP_PREVIEWS, maxBytes: WHATSAPP_PREVIEWS, ratio: WHATSAPP_OBSERVED, smallRatio: WHATSAPP_OBSERVED, webp: WHATSAPP_OBSERVED,
       htmlReadBytes: WHATSAPP_PREVIEWS, userAgent: WHATSAPP_PREVIEWS, descriptionMaxChars: WHATSAPP_PREVIEWS,
     },
   },
