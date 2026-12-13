@@ -31,8 +31,8 @@ function isReported(key: string): boolean {
   return key === DESCRIPTION_FIELD || SOCIAL_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
-/** Gathers the social meta tags, the title and the canonical link from a document and its tags. */
-export function collectMetadata(source: string, tags: readonly FoundTag[]): PageMetadata {
+/** Gathers the social meta tags, the title and the canonical link; bytesOf measures text as the page encoded it. */
+export function collectMetadata(source: string, tags: readonly FoundTag[], bytesOf: (text: string) => number): PageMetadata {
   const entries: MetaEntry[] = [];
   let title: string | null = null;
   let titleInHead = false;
@@ -41,7 +41,7 @@ export function collectMetadata(source: string, tags: readonly FoundTag[]): Page
   let byteOffset = 0;
   let measuredTo = 0;
   for (const tag of tags) {
-    byteOffset += Buffer.byteLength(source.slice(measuredTo, tag.offset));
+    byteOffset += bytesOf(source.slice(measuredTo, tag.offset));
     measuredTo = tag.offset;
     if (tag.name === 'meta') {
       const property = tag.attributes.get('property');
@@ -76,6 +76,20 @@ export function metadataWithin(metadata: PageMetadata, readBytes: number): PageM
     title: titleSeen ? metadata.title : null,
     titleByteOffset: titleSeen ? metadata.titleByteOffset : null,
   };
+}
+
+/** Every key with its values, both in document order. */
+export function valuesByKey(metadata: PageMetadata): Map<string, string[]> {
+  const grouped = new Map<string, string[]>();
+  for (const entry of metadata.entries) {
+    const values = grouped.get(entry.key);
+    if (values === undefined) {
+      grouped.set(entry.key, [entry.value]);
+    } else {
+      values.push(entry.value);
+    }
+  }
+  return grouped;
 }
 
 /** Every value given for a key, in document order. */

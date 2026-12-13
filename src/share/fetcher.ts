@@ -79,6 +79,23 @@ export const RESERVED_RANGES = parseAddressList([
   'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
 ]).list;
 
+/** Waits for work that can't be cancelled, giving up when the signal fires. */
+async function untilAborted<Result>(work: Promise<Result>, signal: AbortSignal): Promise<Result> {
+  let onAbort = (): void => undefined;
+  const aborted = new Promise<never>((unusedResolve, reject) => {
+    onAbort = () => reject(new TransportError('aborted', 'Abandoned while waiting.'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) {
+      onAbort();
+    }
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
 /** Fetches URLs for share preview: manual redirects, URL policy and address checks on every hop. */
 export class ShareFetcher {
   private readonly transport: Transport;
@@ -102,7 +119,7 @@ export class ShareFetcher {
     let current = url;
     let response: HopResponse | null = null;
     while (response === null) {
-      const address = await this.vet(current);
+      const address = await this.vet(current, signal, deadline, options.timeoutMs);
       const hop = await this.send({
         url: current,
         headers: { 'User-Agent': options.userAgent, Accept: options.accept },
@@ -126,7 +143,7 @@ export class ShareFetcher {
   }
 
   /** Applies the URL policy and the address guard to one hop; returns the address to connect to. */
-  private async vet(url: URL): Promise<ResolvedAddress | null> {
+  private async vet(url: URL, signal: AbortSignal, deadline: AbortSignal, timeoutMs: number): Promise<ResolvedAddress | null> {
     const verdict = this.policy.evaluate(url.href, true);
     if (!verdict.allowed) {
       throw new ServiceError('url_blocked', `${url.href} is refused by the URL policy. ${verdict.reason}`);
@@ -140,7 +157,7 @@ export class ShareFetcher {
     if (literalFamily === 4 || literalFamily === 6) {
       addresses = [{ address: hostname, family: literalFamily }];
     } else {
-      addresses = await this.resolve(hostname);
+      addresses = await this.resolve(hostname, signal, deadline, timeoutMs);
     }
     const reserved = addresses.find((candidate) => RESERVED_RANGES.matches(candidate.address));
     if (reserved !== undefined) {
@@ -154,11 +171,17 @@ export class ShareFetcher {
     return first;
   }
 
-  /** Resolves a host name, mapping failure to upstream_error. */
-  private async resolve(hostname: string): Promise<ResolvedAddress[]> {
+  /** Resolves a host name within the time limit, mapping failures to service errors. */
+  private async resolve(hostname: string, signal: AbortSignal, deadline: AbortSignal, timeoutMs: number): Promise<ResolvedAddress[]> {
     try {
-      return await this.resolver(hostname);
+      return await untilAborted(this.resolver(hostname), signal);
     } catch (error) {
+      if (deadline.aborted) {
+        throw new ServiceError('upstream_timeout', `${hostname} did not resolve within ${timeoutMs} ms.`, {}, { cause: error });
+      }
+      if (signal.aborted && error instanceof TransportError) {
+        throw error;
+      }
       throw new ServiceError('upstream_error', `Could not resolve ${hostname}.`, {}, { cause: error });
     }
   }

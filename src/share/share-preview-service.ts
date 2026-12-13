@@ -6,7 +6,7 @@ import { runChecks, platformView, type Check, type CheckLevel, type ImageInspect
 import { TransportError, type FetchResult, type ShareFetcher } from './fetcher.js';
 import { findTags } from './html-tags.js';
 import { PROBE_BYTES, probeImage } from './image-probe.js';
-import { collectMetadata, firstValue, DESCRIPTION_FIELD } from './metadata.js';
+import { collectMetadata, firstValue, valuesByKey, DESCRIPTION_FIELD } from './metadata.js';
 import { CRAWLERS, websnapperUserAgent, type CrawlerId } from './crawlers.js';
 import { PLATFORM_IDS, PLATFORM_SPECS, type PlatformId } from './platforms/index.js';
 import type { SharePreviewRequest } from './share-preview-request.js';
@@ -20,6 +20,8 @@ const IMAGE_ACCEPT = 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*
 const HTML_CONTENT_TYPE_PATTERN = /^\s*(text\/html|application\/xhtml\+xml)\b/i;
 const CHARSET_PATTERN = /charset\s*=\s*["']?([\w.:-]+)/i;
 const META_CHARSET_SNIFF_BYTES = 1024;
+const DOUBLE_BYTE_ENCODINGS = new Set(['shift_jis', 'euc-jp', 'euc-kr', 'gbk', 'gb18030', 'big5']);
+const NON_ASCII_PATTERN = /[^\p{ASCII}]/gu;
 const FIRST_ERROR_STATUS = 400;
 /** Crop ratios are reported to two decimal places. */
 const RATIO_PRECISION = 100;
@@ -79,8 +81,23 @@ export interface ShareChecker {
   check(request: SharePreviewRequest, signal?: AbortSignal): Promise<ShareReport>;
 }
 
-/** Works out which text encoding a page uses: Content-Type, then a meta charset near the top. */
-function decodeHtml(body: Uint8Array, contentType: string | null): string {
+/** How many bytes text took in the page's own encoding; double-byte East Asian encodings are counted as two per character. */
+function encodedLength(text: string, encoding: string): number {
+  let length = text.length;
+  if (encoding === 'utf-8') {
+    length = Buffer.byteLength(text);
+  } else if (encoding.startsWith('utf-16')) {
+    length = text.length * 2;
+  } else if (DOUBLE_BYTE_ENCODINGS.has(encoding)) {
+    length = text.length + (text.match(NON_ASCII_PATTERN)?.length ?? 0);
+  } else {
+    // Single-byte encodings: one byte per character.
+  }
+  return length;
+}
+
+/** Decodes a page using its Content-Type charset, then a meta charset near the top, then UTF-8. */
+function decodeHtml(body: Uint8Array, contentType: string | null): { html: string; encoding: string } {
   const declared = CHARSET_PATTERN.exec(contentType ?? '')?.[1]
     ?? CHARSET_PATTERN.exec(new TextDecoder('latin1').decode(body.subarray(0, META_CHARSET_SNIFF_BYTES)))?.[1];
   let decoder: TextDecoder;
@@ -93,7 +110,7 @@ function decodeHtml(body: Uint8Array, contentType: string | null): string {
     // An unknown label: read it as UTF-8, as browsers do for most pages.
     decoder = new TextDecoder('utf-8');
   }
-  return decoder.decode(body);
+  return { html: decoder.decode(body), encoding: decoder.encoding };
 }
 
 /** The message for a page the target refused or failed to serve. */
@@ -158,8 +175,8 @@ export class SharePreviewService implements ShareChecker {
     }
     const contentType = page.response.headers['content-type'] ?? null;
     const isHtml = HTML_CONTENT_TYPE_PATTERN.test(contentType ?? '');
-    const html = isHtml ? decodeHtml(page.response.body, contentType) : '';
-    const metadata = collectMetadata(html, isHtml ? findTags(html) : []);
+    const { html, encoding } = isHtml ? decodeHtml(page.response.body, contentType) : { html: '', encoding: 'utf-8' };
+    const metadata = collectMetadata(html, findTags(html), (text) => encodedLength(text, encoding));
     const ogImage = firstValue(metadata, 'og:image');
     const twitterImage = firstValue(metadata, 'twitter:image');
     const imageField = ogImage === null ? 'twitter:image' : 'og:image';
@@ -220,10 +237,6 @@ export class SharePreviewService implements ShareChecker {
   private report(request: SharePreviewRequest, userAgent: string, page: FetchResult, inspection: Inspection): ShareReport {
     const checks = runChecks(inspection);
     const count = (level: CheckLevel): number => checks.filter((check) => check.level === level).length;
-    const tags: Record<string, string[]> = {};
-    for (const entry of inspection.metadata.entries) {
-      tags[entry.key] = [...(tags[entry.key] ?? []), entry.value];
-    }
     const platforms = Object.fromEntries(PLATFORM_IDS.map((platform) => {
       const spec = PLATFORM_SPECS[platform];
       const view = platformView(spec, inspection);
@@ -255,7 +268,7 @@ export class SharePreviewService implements ShareChecker {
       status: inspection.page.status,
       timing_ms: page.elapsedMs,
       content_type: inspection.page.contentType,
-      tags,
+      tags: Object.fromEntries(valuesByKey(inspection.metadata)),
       fallbacks: { title: inspection.metadata.title, description: firstValue(inspection.metadata, DESCRIPTION_FIELD), canonical: inspection.metadata.canonical },
       image: image === null ? null : {
         url: image.url,

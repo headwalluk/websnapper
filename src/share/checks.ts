@@ -1,5 +1,5 @@
 import { IMAGE_MIME_TYPES, type ImageProbe } from './image-probe.js';
-import { DESCRIPTION_FIELD, firstValue, metadataWithin, resolveField, valuesOf, type PageMetadata } from './metadata.js';
+import { DESCRIPTION_FIELD, firstValue, metadataWithin, resolveField, valuesByKey, valuesOf, type PageMetadata } from './metadata.js';
 import { PLATFORM_IDS, PLATFORM_SPECS, type PlatformId } from './platforms/index.js';
 import { KIB, type FormatSupport, type PlatformSpec, type RatioRange, type Size } from './platforms/platform-spec.js';
 
@@ -341,10 +341,10 @@ function ogUrlCheck(list: CheckList, metadata: PageMetadata, finalUrl: URL): voi
 
 /** Repeated single-value tags: differing values are a warning, identical ones a note. */
 function duplicateChecks(list: CheckList, metadata: PageMetadata): void {
-  const keys = [...new Set(metadata.entries.map((entry) => entry.key))]
-    .filter((key) => !REPEATABLE_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}:`)));
-  const repeated = keys.filter((key) => valuesOf(metadata, key).length > 1);
-  const conflicting = repeated.filter((key) => new Set(valuesOf(metadata, key)).size > 1);
+  const groups = [...valuesByKey(metadata)]
+    .filter(([key, values]) => values.length > 1 && !REPEATABLE_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}:`)));
+  const repeated = groups.map(([key]) => key);
+  const conflicting = groups.filter(([, values]) => new Set(values).size > 1).map(([key]) => key);
   if (conflicting.length > 0) {
     list.add('duplicate-tags', 'warning', 'Tags repeated with different values; crawlers use the first.', conflicting.join(', '));
   } else if (repeated.length > 0) {

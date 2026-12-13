@@ -364,7 +364,12 @@ test('a crawler refused by user agent gets the crawler wording; errors are 502',
 
 test('a page that never answers times out', async () => {
   const web = new FakeWeb().on('https://example.com/', (request) => new Promise((unusedResolve, reject) => {
-    request.signal.addEventListener('abort', () => reject(new TransportError('aborted', 'aborted')), { once: true });
+    // AbortSignal.timeout doesn't keep the process alive; a real request's socket would.
+    const keepAlive = setInterval(() => undefined, 1000);
+    request.signal.addEventListener('abort', () => {
+      clearInterval(keepAlive);
+      reject(new TransportError('aborted', 'aborted'));
+    }, { once: true });
   }));
   const settings = { WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS: '500', WEBSNAPPER_SHARE_TIMEOUT_MS: '1000' };
   await rejectsWith(check(web, 'url=https://example.com/', { settings }), 'upstream_timeout');
@@ -390,6 +395,44 @@ test('a non-HTML page and tags past WhatsApp\'s 300 KB are reported', async () =
     .on('https://example.com/', page(`<title>Early title</title>${padding}${goodHead()}`))
     .on('https://cdn.example.com/card.png', { headers: PNG, body: imageBytes.png(1200, 630) }), 'url=https://example.com/');
   assert.equal(split.platforms.whatsapp.title, 'Early title');
+});
+
+test('a DNS lookup that never answers is cut off by the time limit', async () => {
+  const web = Object.assign(new FakeWeb(), { resolver: () => new Promise<ResolvedAddress[]>(() => undefined) });
+  // Keeps the process alive as a real lookup would.
+  const keepAlive = setInterval(() => undefined, 1000);
+  const settings = { WEBSNAPPER_SHARE_FETCH_TIMEOUT_MS: '500', WEBSNAPPER_SHARE_TIMEOUT_MS: '1000' };
+  try {
+    const failed = await rejectsWith(check(web, 'url=https://example.com/', { settings }), 'upstream_timeout');
+    assert.match(failed.message, /did not resolve within 500 ms/);
+  } finally {
+    clearInterval(keepAlive);
+  }
+});
+
+test('thousands of distinct or repeated tags are handled in linear time', async () => {
+  const TAG_COUNT = 25_000;
+  const distinct = Array.from({ length: TAG_COUNT }, (unusedValue, index) => `<meta name="og:${index}" content="">`).join('');
+  const repeated = '<meta name="og:a" content="">'.repeat(TAG_COUNT);
+  for (const head of [distinct, repeated]) {
+    const startedAt = performance.now();
+    await check(new FakeWeb().on('https://example.com/', page(head)), 'url=https://example.com/');
+    assert.ok(performance.now() - startedAt < 1000, `took ${Math.round(performance.now() - startedAt)} ms`);
+  }
+});
+
+test('read limits count bytes in the page\'s own encoding', async () => {
+  const accents = 250 * KIB;
+  const head = new TextEncoder().encode(goodHead());
+  const body = new Uint8Array(accents + 12 + head.byteLength + 8);
+  body.set(new TextEncoder().encode('<!--'), 0);
+  body.fill(0xe9, 4, 4 + accents);
+  body.set(new TextEncoder().encode('-->'), 4 + accents);
+  body.set(head, 12 + accents);
+  const report = await check(new FakeWeb()
+    .on('https://example.com/', { headers: { 'Content-Type': 'text/html; charset=windows-1252' }, body })
+    .on('https://cdn.example.com/card.png', { headers: PNG, body: imageBytes.png(1200, 630) }), 'url=https://example.com/');
+  assert.equal(report.platforms.whatsapp.card, 'large');
 });
 
 test('a page in another charset is decoded', async () => {
