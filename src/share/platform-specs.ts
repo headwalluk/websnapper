@@ -129,7 +129,7 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformSpec> = {
     notes: [
       'Without og:image:width and og:image:height, the first share may show no image until the crawl finishes.',
       'Shares are cached; refresh with the Sharing Debugger after a fix.',
-      'Posts show the domain and title but not the description; the Sharing Debugger does show it.',
+      'Posts show the description only on the small card; the Sharing Debugger shows it on the large one too.',
     ],
     sources: {
       minimum: FACEBOOK_IMAGES, large: FACEBOOK_IMAGES, recommended: FACEBOOK_IMAGES, maxBytes: FACEBOOK_IMAGES,

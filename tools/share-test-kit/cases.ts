@@ -27,6 +27,8 @@ export interface KitCase {
   paddingBytes?: number;
   /** No OpenGraph or Twitter tags at all: only <title> and the meta description. */
   noSocialTags?: boolean;
+  /** Leave out the robots noindex tag every other page has. */
+  indexable?: boolean;
 }
 
 const KIB = 1024;
@@ -55,6 +57,9 @@ export const KIT_CASES: readonly KitCase[] = [
   { slug: '16-tags-in-body', purpose: 'Social tags in <body>, not <head>', colour: '#64748b', image: { ...WIDE, format: 'jpeg' }, tagsInBody: true },
   { slug: '17-relative-image', purpose: 'og:image as a relative URL', colour: '#78716c', image: { ...WIDE, format: 'jpeg' }, relativeImage: true },
   { slug: '18-no-social-tags', purpose: 'No OpenGraph tags: only <title> and the meta description', colour: '#a8a29e', image: null, noSocialTags: true },
+  { slug: '19-indexable', purpose: 'The same as 01 but without the robots noindex tag: does LinkedIn fetch the image now?', colour: '#1d4ed8', image: { ...WIDE, format: 'jpeg' }, indexable: true },
+  { slug: '20-facebook-400', purpose: '400x210: Facebook\'s large card starts somewhere between 299 and 599 px wide', colour: '#4d7c0f', image: { width: 400, height: 210, format: 'png' } },
+  { slug: '21-facebook-500', purpose: '500x262: Facebook\'s large card starts somewhere between 299 and 599 px wide', colour: '#3f6212', image: { width: 500, height: 262, format: 'png' } },
 ];
 
 /** File name of a case's image. */
@@ -96,6 +101,7 @@ export function casePage(kitCase: KitCase, pageUrl: string): string {
   const padding = kitCase.paddingBytes === undefined ? '' : `<script>/*${'x'.repeat(kitCase.paddingBytes)}*/</script>\n  `;
   const headTags = kitCase.tagsInBody === true ? '' : tags;
   const bodyTags = kitCase.tagsInBody === true ? tags : '';
+  const robotsTag = kitCase.indexable === true ? '' : '  <meta name="robots" content="noindex">\n';
   const image = kitCase.image;
   const imageHtml = image === null ? '<p>No image.</p>' : `<img src="${imageFileName(image)}" width="${Math.min(image.width, 600)}" alt="">`;
   return `<!doctype html>
@@ -103,8 +109,7 @@ export function casePage(kitCase: KitCase, pageUrl: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>${escapeHtml(caseTitle(kitCase))}</title>
+${robotsTag}  <title>${escapeHtml(caseTitle(kitCase))}</title>
   <meta name="description" content="${escapeHtml(kitCase.purpose)}">
   ${padding}${headTags}
 </head>
