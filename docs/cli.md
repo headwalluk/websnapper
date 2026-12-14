@@ -38,8 +38,11 @@ websnapper share-preview <url> [--ua websnapper|facebookexternalhit|twitterbot|l
 
 Checks a URL's social share tags and image through the same code as
 [`GET /v1/share-preview`](api.md#get-v1share-preview), without the server, and prints the
-findings and what each platform would show. `--json` prints the full report. Findings don't change
-the exit code; only a failure to check does (a refused URL exits 4, an unreachable page 1).
+findings and what each platform would show. `--json` prints the same report as the
+API, plus `ok` and `exitCode`. Findings don't change
+the exit code; only a failure to check does (a refused URL exits 4; a page that can't be reached,
+answers 4xx/5xx or takes too long exits 1). To judge only some platforms, see
+[the API guide](api.md#checking-only-some-platforms).
 
 ## API keys
 

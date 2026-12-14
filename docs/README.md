@@ -2,14 +2,14 @@
 
 ## Operators
 
-- [Getting started](getting-started.md): install, first snapshot, first key
+- [Getting started](getting-started.md): install, first snapshot, first share preview, first key
 - [Configuration](configuration.md): every setting and its default
 - [Command line](cli.md): `bin/websnapper` commands and exit codes
 - [Deployment](deployment.md): systemd, PM2, Nginx and Apache
 
 ## API consumers
 
-- [HTTP API](api.md): routes, parameters, viewports and error responses
+- [HTTP API](api.md): snapshots, viewports, share preview and error responses
 
 ## Developers
 

@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-14
 
 ### Added
 
@@ -111,7 +111,7 @@ First release.
 - `bin/websnapper`: `serve`, `snap`, `viewports`, `key`, `rule`, `ban`, `db`, `doctor`, `config`
 - Hourly housekeeping of expired bans
 
-[Unreleased]: https://github.com/headwalluk/websnapper/compare/v1.0.2...HEAD
+[1.1.0]: https://github.com/headwalluk/websnapper/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/headwalluk/websnapper/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/headwalluk/websnapper/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/headwalluk/websnapper/releases/tag/v1.0.0

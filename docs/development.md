@@ -99,7 +99,6 @@ all follow that list.
 - **Check against real shares**: `npm run share-test-kit` generates test pages to host, and
   predicts what each platform shows for them
 
-
 Every figure names its source. Change the figure and its source together, and update the
 platform's `verified` date. Check IDs in `src/share/checks.ts` are a public
 contract: add new ones rather than renaming, and list them in `docs/api.md` (a test checks).

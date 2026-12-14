@@ -189,9 +189,48 @@ that pass share one. A check that doesn't apply (no image, a non-HTML page) is l
 | `image-minimum` | image | Below a platform's minimum, so no image is shown (error, per platform) |
 | `image-maximum` | image | Over a platform's largest accepted size (warning, per platform) |
 | `image-recommended` | image | Below the recommended size, only a small thumbnail, or more than 5% cropped by the card's ratio (warning, per platform) |
-| `image-file-size` | image | Over a platform's file-size limit (error) or over the size previews are reported to fail at (warning). Over 10 MB is an error for all |
+| `image-file-size` | image | Over a platform's file-size limit (error, per platform). Over 10 MB is an error for all |
 | `image-declared-size` | image | `og:image:width`/`height` don't match the image (warning) |
 | `image-mixed-content` | image | A plain-HTTP image on an HTTPS page (warning) |
+
+### Checking only some platforms
+
+Every check runs for every platform, and `summary` counts them all. To judge only WhatsApp and
+Facebook, say, for a new blog post:
+
+1. Read `platforms.whatsapp` and `platforms.facebook`: `card` should be `large` on both. If it
+   isn't, `reason` says why. `title`, `description` and `image_url` are what each one uses
+2. Take the `checks` with level `error` or `warning`. Keep those with no `platforms` (they concern
+   the page as a whole) and those naming a platform you care about. Skip the `twitter` group,
+   which only concerns X
+
+With `jq`:
+
+```
+curl -sS -G -H "Authorization: Bearer wsk_…" \
+  --data-urlencode "url=https://example.com/blog/new-post/" \
+  "http://127.0.0.1:8490/v1/share-preview" \
+| jq '["facebook", "whatsapp"] as $wanted | {
+    cards: (.platforms | with_entries(select(.key | IN($wanted[])))
+      | map_values({card, reason, title, description, image_url, crop})),
+    problems: [.checks[]
+      | select(.level == "error" or .level == "warning")
+      | select(.group != "twitter")
+      | select(.platforms == null or any(.platforms[]; IN($wanted[])))
+      | {id, level, message, value}]
+  }'
+```
+
+How to read the result:
+
+- An `error` needs fixing before sharing. A `warning` is often acceptable: many good descriptions
+  run past the 80 characters WhatsApp suggests, and a 16:9 image loses about 7% of its height on
+  Facebook
+- The page must be public. A draft or a page behind a login can't be checked, and the platforms
+  couldn't read it either
+- The report shows the page as it is now. A platform that has already seen the URL may show an
+  older, cached preview; Facebook's is refreshed with its Sharing Debugger
+- A failed request has `error` and `message` instead of the report, so check the HTTP status first
 
 ### Share-preview errors
 
@@ -239,7 +278,7 @@ stable code. Scripts should branch on the status or that header, never on the me
 | 405 | `method_not_allowed` | anything but `GET`. Sent with `Allow: GET` |
 | 429 | `rate_limited` | too many requests, or the address is temporarily banned. Sent with `Retry-After`. A request refused by a ban doesn't count towards another |
 | 500 | `internal_error` | something unexpected; details are in the server log |
-| 502 | `upstream_error` | the target answered 4xx/5xx (status in `X-Websnapper-Upstream-Status`), could not be reached (DNS, connection, TLS), or redirected more than 5 times (share preview) |
+| 502 | `upstream_error` | the target answered 4xx/5xx (status in `X-Websnapper-Upstream-Status`), could not be reached (DNS, connection, TLS), kept navigating while its snapshot was taken, or redirected more than 5 times (share preview) |
 | 503 | `unavailable` | every browser slot is busy and the queue is full, or the wait for a slot timed out. Sent with `Retry-After`. From `/health`: the browser isn't running yet, with a plain-text body and no `Retry-After` |
 | 504 | `upstream_timeout` | the target didn't finish loading in time, or a share-preview check ran out of time |
 

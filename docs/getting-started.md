@@ -27,6 +27,14 @@ cp .env.sample .env        # then edit
 ./bin/websnapper snap https://example.com/ --output example.png
 ```
 
+## First share preview
+
+```
+./bin/websnapper share-preview https://example.com/
+```
+
+This checks a page's social share tags and image, and says what Facebook, WhatsApp and X would show.
+
 ## Run the server
 
 ```
@@ -39,6 +47,11 @@ From another shell:
 ```
 curl -H "Authorization: Bearer wsk_…" \
   -o example.png "http://127.0.0.1:8490/v1/snapshot?url=https%3A%2F%2Fexample.com%2F&viewport=iphone-11"
+```
+
+```
+curl -H "Authorization: Bearer wsk_…" \
+  "http://127.0.0.1:8490/v1/share-preview?url=https%3A%2F%2Fexample.com%2F"
 ```
 
 To run without tokens, set `WEBSNAPPER_AUTH_MODE='open'` in `.env`.
