@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 
 - Shutting down while Chromium was relaunching could leave the new Chromium running
+- Ctrl+C under `npm run dev` could leave Chromium running, because the signal arrives twice and the
+  second one ended websnapper before it had closed the browser
+- Chromium now exits by itself if websnapper is killed or crashes
 
 ### Security
 

@@ -37,6 +37,8 @@ export function chromiumLaunchOptions(settings: Config['browser'], handleSignals
   return {
     executablePath: settings.chromiumPath,
     headless: true,
+    // Chromium exits when this pipe closes, so it can't outlive Node, even after a SIGKILL.
+    pipe: true,
     acceptInsecureCerts: settings.ignoreTlsErrors,
     args: CHROMIUM_ARGS,
     ignoreDefaultArgs: DROPPED_DEFAULT_ARGS,

@@ -16,15 +16,21 @@ const PRIMARY_INSTANCE = '0';
 const SWEEP_INTERVAL_MS = 60_000;
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
-/** Resolves when the process receives SIGINT, SIGTERM or SIGHUP. */
-function waitForShutdownSignal(logger: Logger): Promise<void> {
+/**
+ * Resolves on the first SIGINT, SIGTERM or SIGHUP. The handlers stay installed: under tsx watch one
+ * Ctrl+C arrives twice, and an unhandled second signal would kill Node before Chromium is closed.
+ */
+export function waitForShutdownSignal(logger: Logger): Promise<void> {
   return new Promise((resolvePromise) => {
+    let isShuttingDown = false;
     const onSignal = (signal: string): void => {
-      for (const name of SHUTDOWN_SIGNALS) {
-        process.off(name, onSignal);
+      if (isShuttingDown) {
+        logger.debug(`Received ${signal}; already shutting down.`);
+      } else {
+        isShuttingDown = true;
+        logger.info(`Received ${signal}; shutting down.`);
+        resolvePromise();
       }
-      logger.info(`Received ${signal}; shutting down.`);
-      resolvePromise();
     };
     for (const name of SHUTDOWN_SIGNALS) {
       process.on(name, onSignal);
